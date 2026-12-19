@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Share feedback | Feedback Intelligence</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/submit.css">
+  <script defer src="/metrics.js"></script>
+  <script defer src="/submit.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🧠 Feedback Intelligence</h1>
+      <p>AI-powered customer feedback synthesizer</p>
+    </div>
+    <div class="status"><span class="dot"></span><span id="connection">Connecting…</span></div>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>Share your feedback</h2>
+      <p>Upload a collection of responses or write a message.</p>
+      <form id="feedback">
+        <fieldset id="controls">
+          <legend class="sr">Send feedback</legend>
+          <div class="modes" role="group" aria-label="Choose how to send feedback">
+            <button type="button" id="csvMode" aria-pressed="true" aria-controls="csvPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h8M11 12v4"/></svg>
+              Upload CSV
+            </button>
+            <button type="button" id="textMode" aria-pressed="false" aria-controls="textPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1z"/></svg>
+              Write feedback
+            </button>
+          </div>
+          <div id="csvPanel">
+            <label class="drop" id="drop">
+              <input class="sr" type="file" id="file" accept=".csv,text/csv" aria-label="Choose CSV file">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a5 5 0 0 1-1-9.9A7 7 0 0 1 18.5 9a4.5 4.5 0 0 1-.2 9H17M12 21V10m-4 4 4-4 4 4"/></svg>
+              <strong id="filename">Drop your CSV file here</strong>
+              <span id="browse">Choose file</span>
+              <small>Up to 100 responses · 256 KB max</small>
+            </label>
+            <div class="guide">
+              <p>Include a <b>message</b>, <b>feedback</b> or <b>text</b> column.<br>Only that column will be sent.</p>
+              <a href="/feedback-template.csv" download>Download CSV template</a>
+            </div>
+            <div id="preview" hidden>
+              <div class="row">
+                <strong id="count" aria-live="polite"></strong>
+                <button type="button" id="clear">Remove file</button>
+              </div>
+              <ol id="rows" aria-label="Feedback preview"></ol>
+            </div>
+          </div>
+          <div id="textPanel" hidden>
+            <label for="message">Your feedback</label>
+            <textarea id="message" rows="6" maxlength="2000" placeholder="What worked well? What could we improve?"></textarea>
+            <small id="length">0 / 2,000</small>
+          </div>
+          <div class="actions">
+            <p>Please leave out passwords and personal details.</p>
+            <button id="send" type="submit" disabled>Submit feedback</button>
+          </div>
+        </fieldset>
+        <p id="notice" role="status" tabindex="-1" hidden></p>
+      </form>
+      <noscript>Enable JavaScript to preview and submit feedback.</noscript>
+    </section>
+  </main>
+</body>
+</html>

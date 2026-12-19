@@ -116,6 +116,15 @@ router.get("/", async (req, res) => {
 // GET /api/feedback/summary
 // Get dashboard summary
 // ==========================================
+router.get("/recent", async (_req, res) => {
+  try {
+    const data = await Feedback.find({}, {message:1, _id:0}).sort({createdAt:-1}).limit(50).lean();
+    res.json({success:true,data});
+  } catch {
+    res.status(500).json({success:false,message:"Could not load recent feedback."});
+  }
+});
+
 router.get("/summary", async (req, res) => {
   try {
     const feedback = await Feedback.find();

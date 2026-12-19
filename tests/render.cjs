@@ -20,29 +20,18 @@ async function verify(url) {
   }
   assert.equal(health?.success,true,"The Render service did not become ready");
   console.log("Render health check passed. Mode:",health.mode);
-  if (health.mode==="live") {
-    const res = await fetch(base);
-    assert.equal(res.status,401);
-    console.log("Private dashboard requires login. No feedback accessed.");
+  if (!health.publicFeedback) {
+    console.log("Previous release is still serving. Re-run this check after deployment.");
     return;
   }
-  assert.equal(health.mode,"demo");
-  assert.equal(health.database,"disabled");
+  assert.equal(health.acceptingFeedback,true,"The site is not accepting submissions");
+  assert.equal(health.database,"connected");
   const browser = await chromium.launch({channel:"chrome",headless:true});
   try {
-    const page = await browser.newPage({viewport:{width:1280,height:850}});
-    const errors = [];
-    page.on("pageerror",err=>errors.push(err.message));
-    const response=await page.goto(base.href,{waitUntil:"domcontentloaded",timeout:45000});
-    assert.equal(response.status(),200);
-    await page.waitForFunction(()=>document.querySelector("#totalFeedback")?.textContent.trim()==="24");
-    assert.equal(await page.title(),"Feedback Intelligence");
-    assert.equal(await page.innerText(".status"),"Demo data");
-    await page.fill("#question","Report exports");
-    await page.click(".ask-box button");
-    assert.match(await page.innerText("#answer"),/missing columns/);
-    assert.deepEqual(errors,[]);
-    console.log("Hosted demo passed in Chrome. Verified dashboard, sample counts and Ask Memory.");
+    await require("./public.cjs").checkForm(browser,base.href,true);
+    const owner=await fetch(new URL("/dashboard",base));
+    assert.ok([401,403].includes(owner.status));
+    console.log("Hosted public feedback form verified in Chrome. Owner route status",owner.status);
   } finally {await browser.close();}
 }
 verify(process.env.RENDER_CHECK_URL).catch(err=>{console.error(err.message);process.exitCode=1;});

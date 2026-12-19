@@ -82,7 +82,7 @@ const Metrics = (() => {
     return ["message,theme,sentiment,severity,source,date",
       ...rows.map(r=>[r.message,r.theme,r.sentiment,r.severity,r.source,r.date===null?"":iso(r.date)].map(cell).join(","))].join("\r\n");
   }
-  function parseCSV(input) {
+  function parseCSV(input, {singleMessageColumn=false}={}) {
     let field="", quoted=false, row=[], table=[];
     const str = input.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n")+"\n";
     for (let i=0; i<str.length; i++) {
@@ -100,6 +100,9 @@ const Metrics = (() => {
     if (quoted || !table.length) throw Error("Check the file for empty content or an unclosed quote.");
     const headers = table.shift().map(h=>h.toLowerCase().replace(/[_ ]/g,"").replace(/^createdat$/,"createdAt"));
     if (!headers.some(h=>["message","feedback","text"].includes(h))) throw Error("Include a message, feedback or text column.");
+    if (singleMessageColumn && headers.filter(h=>["message","feedback","text"].includes(h)).length!==1) {
+      throw Error("Use exactly one message, feedback or text column.");
+    }
     if (table.length > 10000) throw Error("Choose a file with at most 10,000 entries.");
     const rows = table.map((cells,i)=>{
       if (cells.length!==headers.length) throw Error(`Check the column count in record ${i+1}.`);

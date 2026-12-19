@@ -5,9 +5,10 @@ const path=require("node:path");
 
 async function verify(){
   const browser=await chromium.launch({channel:"chrome",headless:true});
-  const url=process.env.DASHBOARD_URL || pathToFileURL(path.resolve("frontend/index.html")).href;
+  const url=process.env.DASHBOARD_URL ? new URL("/dashboard",process.env.DASHBOARD_URL).href : pathToFileURL(path.resolve("frontend/index.html")).href;
   const errors=[];
   try {
+    if(process.env.DASHBOARD_URL) await require("./public.cjs").localForm(browser);
     for(const width of [1440,1024,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
       page.setDefaultTimeout(7500);

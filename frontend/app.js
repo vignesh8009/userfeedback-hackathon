@@ -38,6 +38,7 @@ async function dashboardSummary() {
         const counts = data.sentimentCounts;
         const top = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
         source = "mongo";
+        document.getElementById("recent").hidden = false;
         statusLabel("MongoDB connected", "#22c55e");
         return {
             success:true, memories:data.totalFeedback, sentimentCounts:counts,
@@ -745,3 +746,22 @@ function escapeHtml(text) {
     return div.innerHTML;
 
 }
+document.getElementById("recent").addEventListener("toggle",async event=>{
+    if (!event.target.open || source!=="mongo") return;
+    const list = document.getElementById("recentList");
+    list.textContent = "Loading…";
+    try {
+        const response = await fetch("/api/feedback/recent");
+        if (!response.ok) throw Error();
+        const {data} = await response.json();
+        list.replaceChildren(...data.map(row=>{
+            const item = document.createElement("li");
+            item.className = "answer";
+            item.textContent = row.message;
+            return item;
+        }));
+        if (!data.length) list.textContent = "No feedback yet.";
+    } catch {
+        list.textContent = "Could not load recent feedback.";
+    }
+});

@@ -3,12 +3,11 @@ const { createHash, timingSafeEqual } = require("node:crypto");
 const digest = value => createHash("sha256").update(value).digest();
 
 // The hosted, single-owner dashboard uses the browser's built-in login dialog.
-// Never expose feedback, write endpoints or provider calls before authentication.
+// The public write-only endpoint is mounted separately.
 function protectDashboard(password) {
   if (!password || password.trim().length < 16) {
-    const error = new Error("Missing dashboard password");
-    error.code = "NEEDS_PASSWORD";
-    throw error;
+    return (_req,res)=>res.set("Cache-Control","no-store").status(403)
+      .send("Owner access is disabled. Set a DASHBOARD_PASSWORD of at least 16 characters in Render to enable it.");
   }
   const expected = digest("Basic "+Buffer.from("admin:"+password).toString("base64"));
   const buckets = new Map();
