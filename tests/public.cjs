@@ -1,100 +1,91 @@
-const assert = require("node:assert/strict");
-const { once } = require("node:events");
+const assert=require("node:assert/strict");
+const {once}=require("node:events");
 
-async function checkForm(browser,base,live=false,collect=true) {
-  const errors=[];
-  for (const width of [1280,390,320]) {
-    const page=await browser.newPage({viewport:{width,height:900}});
-    page.setDefaultTimeout(live ? 20000 : 8000);
-    page.on("pageerror",error=>errors.push(error.message));
-    // A live check can preview files but can never write to production.
-    let writes=0;
-    if (live || !collect) await page.route("**/api/submissions",route=>{writes++;return route.abort();});
-    const response=await page.goto(base,{waitUntil:"domcontentloaded"});
-    assert.equal(response.status(),200);
-    assert.equal(response.headers()["www-authenticate"],undefined);
-    await page.getByText(collect?"Ready for feedback":"Browser analysis",{exact:true}).waitFor();
-    const upload=content=>page.setInputFiles("#file",{
-      name:"responses.csv",mimeType:"text/csv",buffer:Buffer.from(content)
+async function checkForm(browser,url,live=false,collect=false) {
+  for(const width of [1440,1024,768,390,320]){
+    const errors=[];
+    const writes=[];
+    const page=await browser.newPage({viewport:{width,height:950}});
+    page.setDefaultTimeout(live?20000:8000);
+    page.on("pageerror",err=>errors.push(err.message));
+    page.on("response",r=>{if(r.status()===401)errors.push("Unexpected login prompt");});
+    // Block all live writes, even if collection becomes available during the test.
+    await page.route("**/api/submissions",route=>{
+      writes.push(route.request().postDataJSON());
+      if(live || !collect) return route.abort();
+      return route.continue();
     });
-    await upload("email,name\nhidden,example");
-    await page.locator("#notice").filter({hasText:/column/}).waitFor();
-    assert.equal(await page.isDisabled("#send"),true);
-    await upload('message,email\n"Great, easy to use",private@example.org\n"<b>Slow search</b>",other@example.org');
-    await page.getByText("2 responses ready").waitFor();
-    assert.equal(await page.locator("#rows li").count(),2);
-    assert.equal(await page.locator("#rows b").count(),0);
-    assert.doesNotMatch(await page.innerText("#rows"),/@example/);
-    assert.equal(await page.isEnabled("#send"),true);
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    if (!collect) {
-      await page.click("#send");
-      await page.getByText("Summary of 2 responses").waitFor();
-      assert.equal(await page.innerText("#positive"),"1");
-      assert.equal(await page.innerText("#negative"),"1");
-      assert.equal(await page.locator("#results li").count(),2);
-      assert.equal(await page.locator("#results b").count(),0);
-      await page.selectOption("#filter","negative");
-      assert.equal(await page.locator("#results li").count(),1);
-      assert.match(await page.innerText("#results"),/Slow search/);
-      const [download]=await Promise.all([page.waitForEvent("download"),page.click("#download")]);
-      assert.equal(download.suggestedFilename(),"feedback-analysis.csv");
-      const contents=await require("node:fs/promises").readFile(await download.path(),"utf8");
-      assert.match(contents,/Great, easy to use/);
-      assert.doesNotMatch(contents,/@example/);
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-      await page.screenshot({path:`overview-analysis-${width}.png`,fullPage:true});
-      await page.click("#clear");
-      assert.equal(await page.isVisible("#analysis"),false);
-    } else if (!live) {
-      await page.screenshot({path:`overview-upload-${width}.png`,fullPage:true});
-      await page.click("#send");
-      await page.getByText("Thank you! 2 responses were saved.").waitFor();
-      assert.equal(await page.isVisible("#preview"),false);
-    } else await page.click("#clear");
-    await page.click("#textMode");
-    await page.fill("#message","  ");
-    assert.equal(await page.isDisabled("#send"),true);
-    await page.fill("#message","Helpful updates");
-    assert.equal(await page.isEnabled("#send"),true);
-    if (!collect) {
-      await page.click("#send");
-      await page.getByText("Summary of 1 response",{exact:true}).waitFor();
-      assert.equal(await page.innerText("#positive"),"1");
-      assert.equal(writes,0);
-      console.log(`Verified browser analysis, filter and CSV export without submitting at ${width}px`);
-    } else if (!live) {
-      await page.click("#send");
-      await page.getByText("Thank you! 1 response was saved.").waitFor();
-      assert.equal(await page.inputValue("#message"),"");
-      await page.route("**/api/submissions",route=>route.fulfill({status:503,json:{message:"Storage unavailable."}}));
-      await page.fill("#message","A draft to keep");
-      await page.click("#send");
-      await page.getByText("Storage unavailable.").waitFor();
-      assert.equal(await page.inputValue("#message"),"A draft to keep");
+    const res=await page.goto(url,{waitUntil:"domcontentloaded"});
+    assert.equal(res.status(),200);
+    assert.equal(res.headers()["www-authenticate"],undefined);
+    await page.getByRole("heading",{name:"User Feedback Synthesizer"}).waitFor();
+    await page.locator("footer").getByText(collect?"MongoDB connected":"Browser analysis").waitFor();
+    assert.equal(await page.title(),"User Feedback Synthesizer");
+    assert.equal(await page.locator("select option").count(),7);
+    assert.equal(await page.locator(".metric").count(),4);
+    assert.equal(await page.locator(".charts .plot").count(),2);
+    assert.equal(await page.locator("input[type=file]").isVisible(),true);
+    assert.equal(await page.locator("textarea").isVisible(),true);
+    assert.match(await page.locator(".mast").evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    assert.ok(await overflow()<=1,"Initial overflow at "+width);
+    if(!collect)await page.screenshot({path:`overview-synthesizer-${width}.png`,fullPage:true});
+    await page.locator("textarea").fill("The dashboard is extremely slow after the latest update.");
+    await page.selectOption("select","app");
+    const run=!live || !collect;
+    if (run){
+      await page.locator("form button").click();
+      await page.locator(".result").getByText("Dashboard performance").waitFor();
+      assert.equal(await page.locator(".metric strong").first().innerText(),"1");
     }
+    const select=csv=>page.setInputFiles("input[type=file]",{name:"feedback.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
+    await select("name,email\nExample,someone@example.org");
+    await page.locator("#csv-status").filter({hasText:/column/}).waitFor();
+    assert.equal(await page.locator("#import").count(),0);
+    await select('message,source,email,date\n"Great, easy to use",website,a@example.org,2026-05-01\n"<b>Search crashes</b>",app,b@example.org,2026-05-02');
+    await page.getByText("CSV Preview",{exact:true}).waitFor();
+    assert.equal(await page.locator("tbody tr").count(),2);
+    assert.equal(await page.locator("tbody b").count(),0);
+    assert.doesNotMatch(await page.innerText("tbody"),/@example/);
+    assert.match(await page.innerText("#import"),/Analyze & Import 2 Records/);
+    assert.ok(await overflow()<=1,"Preview overflow at "+width);
+    if(run) {
+      await page.click("#import");
+      await page.getByText(/Imported 2 records/).waitFor();
+      assert.equal(await page.locator(".preview").count(),0);
+      assert.deepEqual(await page.locator(".metric strong").allTextContents(),["3","2","2","3"]);
+      await page.locator(".recharts-pie-sector").first().waitFor();
+      await page.locator(".recharts-bar-rectangle").first().waitFor();
+      await page.locator(".refresh").click();
+      await page.locator(".toast").getByText(/refreshed/).waitFor();
+      assert.ok(await overflow()<=1,"Report overflow at "+width);
+      const [download]=await Promise.all([page.waitForEvent("download"),page.click("#download")]);
+      const result=await require("node:fs/promises").readFile(await download.path(),"utf8");
+      assert.match(result,/Great, easy to use/);
+      assert.doesNotMatch(result,/@example/);
+      if(!collect) await page.screenshot({path:`overview-results-${width}.png`,fullPage:true});
+      await page.reload();
+      await page.locator(".metric strong").first().getByText("3",{exact:true}).waitFor();
+      await page.getByText("Clear this tab",{exact:true}).click();
+      assert.equal(await page.locator(".metric strong").first().innerText(),"0");
+    }
+    assert.equal(writes.length,collect&&!live?2:0);
+    assert.doesNotMatch(JSON.stringify(writes),/@example/);
+    assert.deepEqual(errors,[]);
     await page.close();
-    console.log(`Passed ${live?"hosted":"local"} public form at ${width}px`);
+    console.log(`Verified ${live?"Render":"local"} Synthesizer at ${width}px, ${run?"analysis, import, charts, export":"preview only"}, ${writes.length} writes`);
   }
-  assert.deepEqual(errors,[]);
 }
-
-async function localForm(browser) {
-  const { createApp } = require("../backend/server");
-  const saved=[];
-  const app=createApp({hosted:true,demo:false,connected:()=>true,
-    save:async rows=>{saved.push(...rows);return rows;}});
+async function localForm(browser){
+  const {createApp}=require("../backend/server");
+  const rows=[];
+  const app=createApp({hosted:true,demo:false,connected:()=>true,save:async records=>{rows.push(...records);return records;}});
   const server=app.listen(0,"127.0.0.1");
   await once(server,"listening");
   try {
-    await checkForm(browser,`http://127.0.0.1:${server.address().port}/`);
-    assert.equal(saved.length,9);
-    assert.deepEqual(saved.slice(0,3).map(r=>[r.source,r.message]),[
-      ["csv","Great, easy to use"],["csv","<b>Slow search</b>"],["website","Helpful updates"]
-    ]);
-    console.log("Validated CSV and single submissions through Express with isolated storage.");
-  } finally {
-    server.close();
-  }
+    await checkForm(browser,`http://127.0.0.1:${server.address().port}/`,false,true);
+    assert.equal(rows.length,15);
+    assert.deepEqual(rows.slice(0,3).map(r=>r.source),["app","website","app"]);
+  } finally {server.close();}
 }
-module.exports = {localForm,checkForm};
+module.exports={checkForm,localForm};

@@ -27,7 +27,7 @@ test("hosted preview can only read example content",async t=>{
 test("public form stays accessible if owner login is not configured", async t=>{
   for(const password of [undefined,"short"]){
     const request=await serve(t,{demo:false,password});
-    for(const path of ["/","/index.html","/submit.js","/style.css","/submit.css","/metrics.js","/feedback-template.csv"]){
+    for(const path of ["/","/index.html","/style.css","/metrics.js","/feedback-template.csv"]){
       const response=await request(path);
       assert.equal(response.status,200);
       assert.equal(response.headers.get("www-authenticate"),null);
@@ -46,7 +46,7 @@ test("public form stays accessible if owner login is not configured", async t=>{
 test("owner can open the dashboard while visitors only get the upload page",async t=>{
   const password=randomBytes(24).toString("hex");
   const request=await serve(t,{demo:false,password});
-  assert.match(await (await request("/")).text(),/Upload CSV/);
+  assert.match(await (await request("/")).text(),/User Feedback Synthesizer/);
   for(const path of ["/dashboard","/api/feedback","/api/feedback/recent","/api/feedback/summary","/api/feedback/memory","/api/changes"]){
     assert.equal((await request(path)).status,401);
   }

@@ -22,20 +22,24 @@ function createApp({hosted, demo, password, save, connected = ()=>mongoose.conne
     const acceptingFeedback = available();
     // The browser can analyze files even when online submissions are disabled.
     res.set("Cache-Control","no-store").json({
-      success:true,publicFeedback:true,acceptingFeedback,
+      success:true,publicFeedback:true,interface:"synthesizer",acceptingFeedback,
       mode:acceptingFeedback ? "live" : "browser",
       database:demo ? "disabled" : acceptingFeedback ? "connected" : "disconnected"
     });
   });
 
   // Only these files and the write-only route are accessible before sign-in.
+  const build = path.join(__dirname,"..","web","dist");
+  app.use("/assets",express.static(path.join(build,"assets"),{
+    maxAge:"365d",immutable:true,fallthrough:false,index:false,redirect:false
+  }));
   app.get(["/","/index.html","/submit.html"],(_req,res)=>{
     res.set({"Cache-Control":"no-store","Content-Security-Policy":
-      "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});
-    res.sendFile("submit.html",{root:frontend});
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});
+    res.sendFile("index.html",{root:build});
   });
   app.get("/favicon.ico",(_req,res)=>res.status(204).end());
-  for (const asset of ["style.css","submit.css","metrics.js","submit.js","feedback-template.csv"]) {
+  for (const asset of ["style.css","metrics.js","feedback-template.csv"]) {
     app.get("/"+asset,(_req,res)=>res.sendFile(asset,{root:frontend}));
   }
   app.use("/api/submissions",submissions({available,save}));

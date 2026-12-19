@@ -36,6 +36,10 @@ function submissions({available, save = rows => Feedback.insertMany(rows)}) {
         !messages.length || messages.length > (source==="csv" ? 100 : 1)) {
       return fail(res,400,"Send one message or a CSV with up to 100 messages.");
     }
+    const {channels} = req.body;
+    const allowed = ["website","app","email","social","survey","csv","other"];
+    if (channels!==undefined && (!Array.isArray(channels) || channels.length!==messages.length ||
+        channels.some(channel=>!allowed.includes(channel)))) return fail(res,400,"Check the feedback source.");
     const invalid = messages.findIndex(m=>typeof m!=="string" || !m.trim() || m.length>2000 || /\u0000/.test(m));
     if (invalid!==-1) return fail(res,400,`Check message ${invalid+1}. Use 1 to 2,000 characters.`);
     if (!available()) return fail(res,503,"Feedback storage is unavailable. Please try again later.");
@@ -46,9 +50,9 @@ function submissions({available, save = rows => Feedback.insertMany(rows)}) {
     }
     client.records+=messages.length;
     records+=messages.length;
-    const rows = messages.map(text=>{
+    const rows = messages.map((text,index)=>{
       const message = text.trim();
-      return {message,source,...classify(message)};
+      return {message,source:channels?.[index] ?? source,...classify(message)};
     });
     try {
       const saved = await save(rows);
