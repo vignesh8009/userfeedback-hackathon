@@ -20,10 +20,10 @@ function createApp({hosted, demo, password, save, connected = ()=>mongoose.conne
 
   app.get("/api/health", (_req, res) => {
     const acceptingFeedback = available();
-    const ready = demo || acceptingFeedback;
-    res.set("Cache-Control","no-store").status(ready ? 200 : 503).json({
-      success:ready,publicFeedback:true,acceptingFeedback,
-      mode:demo ? "demo" : "live",
+    // The browser can analyze files even when online submissions are disabled.
+    res.set("Cache-Control","no-store").json({
+      success:true,publicFeedback:true,acceptingFeedback,
+      mode:acceptingFeedback ? "live" : "browser",
       database:demo ? "disabled" : acceptingFeedback ? "connected" : "disconnected"
     });
   });
@@ -44,6 +44,10 @@ function createApp({hosted, demo, password, save, connected = ()=>mongoose.conne
     app.get("/api/summary", (_req,res) => res.json({success:true,demo:true}));
     app.use("/api", (_req,res) => res.status(404).json({success:false,message:"Demo mode"}));
   } else {
+    app.use("/api",(_req,res,next)=>{
+      if (!available()) return res.status(503).json({success:false,message:"Storage unavailable"});
+      next();
+    });
     app.use(express.json({limit:"64kb"}));
     app.use("/api/feedback", require("./routes/feedbackRoutes"));
     app.use("/api/changes", require("./routes/productChangeRoutes"));
@@ -71,7 +75,7 @@ async function start() {
     console.warn("Owner dashboard locked. Public submission does not require a password.");
   }
   const app = createApp({hosted,demo,password});
-  if (!demo) {
+  async function connect() {
     try {
       await mongoose.connect(uri || "mongodb://127.0.0.1:27017/feedbackSynthesizer", {
         serverSelectionTimeoutMS:15000
@@ -79,13 +83,19 @@ async function start() {
       console.log("Feedback storage connected.");
     } catch (error) {
       console.error("Feedback storage connection failed:",databaseIssue(error,uri || ""));
-      process.exitCode=1;
-      return;
+      if (hosted) setTimeout(connect,60000).unref();
+      else throw error;
     }
+  }
+  const localAddress = /^mongodb(?:\+srv)?:\/\/(?:[^/]*@)?(?:localhost|127\.0\.0\.1|\[::1\])(?=[/:,?]|$)/i;
+  if (hosted && (demo || localAddress.test(uri))) {
+    console.log("Browser analysis enabled. Online collection needs a cloud database.");
+  } else {
+    await connect();
   }
   const port=Number(process.env.PORT || 5000);
   app.listen(port, "0.0.0.0", () => {
-    console.log(`Feedback Intelligence listening on port ${port} (${demo ? "demo" : "live"})`);
+    console.log(`Feedback Intelligence listening on port ${port} (${mongoose.connection.readyState===1 ? "live" : "browser"})`);
   });
 }
 if (require.main === module) {

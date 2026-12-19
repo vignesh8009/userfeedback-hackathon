@@ -8,7 +8,11 @@ async function verify(){
   const url=process.env.DASHBOARD_URL ? new URL("/dashboard",process.env.DASHBOARD_URL).href : pathToFileURL(path.resolve("frontend/index.html")).href;
   const errors=[];
   try {
-    if(process.env.DASHBOARD_URL) await require("./public.cjs").localForm(browser);
+    if (process.env.DASHBOARD_URL) {
+      const {localForm,checkForm}=require("./public.cjs");
+      await localForm(browser);
+      await checkForm(browser,process.env.DASHBOARD_URL,false,false);
+    }
     for(const width of [1440,1024,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
       page.setDefaultTimeout(7500);

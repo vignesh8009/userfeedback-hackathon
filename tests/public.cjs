@@ -1,18 +1,19 @@
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 
-async function checkForm(browser,base,live=false) {
+async function checkForm(browser,base,live=false,collect=true) {
   const errors=[];
   for (const width of [1280,390,320]) {
     const page=await browser.newPage({viewport:{width,height:900}});
     page.setDefaultTimeout(live ? 20000 : 8000);
     page.on("pageerror",error=>errors.push(error.message));
     // A live check can preview files but can never write to production.
-    if (live) await page.route("**/api/submissions",route=>route.abort());
+    let writes=0;
+    if (live || !collect) await page.route("**/api/submissions",route=>{writes++;return route.abort();});
     const response=await page.goto(base,{waitUntil:"domcontentloaded"});
     assert.equal(response.status(),200);
     assert.equal(response.headers()["www-authenticate"],undefined);
-    await page.getByText("Ready for feedback",{exact:true}).waitFor();
+    await page.getByText(collect?"Ready for feedback":"Browser analysis",{exact:true}).waitFor();
     const upload=content=>page.setInputFiles("#file",{
       name:"responses.csv",mimeType:"text/csv",buffer:Buffer.from(content)
     });
@@ -26,7 +27,26 @@ async function checkForm(browser,base,live=false) {
     assert.doesNotMatch(await page.innerText("#rows"),/@example/);
     assert.equal(await page.isEnabled("#send"),true);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    if (!live) {
+    if (!collect) {
+      await page.click("#send");
+      await page.getByText("Summary of 2 responses").waitFor();
+      assert.equal(await page.innerText("#positive"),"1");
+      assert.equal(await page.innerText("#negative"),"1");
+      assert.equal(await page.locator("#results li").count(),2);
+      assert.equal(await page.locator("#results b").count(),0);
+      await page.selectOption("#filter","negative");
+      assert.equal(await page.locator("#results li").count(),1);
+      assert.match(await page.innerText("#results"),/Slow search/);
+      const [download]=await Promise.all([page.waitForEvent("download"),page.click("#download")]);
+      assert.equal(download.suggestedFilename(),"feedback-analysis.csv");
+      const contents=await require("node:fs/promises").readFile(await download.path(),"utf8");
+      assert.match(contents,/Great, easy to use/);
+      assert.doesNotMatch(contents,/@example/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await page.screenshot({path:`overview-analysis-${width}.png`,fullPage:true});
+      await page.click("#clear");
+      assert.equal(await page.isVisible("#analysis"),false);
+    } else if (!live) {
       await page.screenshot({path:`overview-upload-${width}.png`,fullPage:true});
       await page.click("#send");
       await page.getByText("Thank you! 2 responses were saved.").waitFor();
@@ -37,7 +57,13 @@ async function checkForm(browser,base,live=false) {
     assert.equal(await page.isDisabled("#send"),true);
     await page.fill("#message","Helpful updates");
     assert.equal(await page.isEnabled("#send"),true);
-    if (!live) {
+    if (!collect) {
+      await page.click("#send");
+      await page.getByText("Summary of 1 response",{exact:true}).waitFor();
+      assert.equal(await page.innerText("#positive"),"1");
+      assert.equal(writes,0);
+      console.log(`Verified browser analysis, filter and CSV export without submitting at ${width}px`);
+    } else if (!live) {
       await page.click("#send");
       await page.getByText("Thank you! 1 response was saved.").waitFor();
       assert.equal(await page.inputValue("#message"),"");

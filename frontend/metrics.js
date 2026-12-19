@@ -114,6 +114,20 @@ const Metrics = (() => {
     if (!rows.length) throw Error("Include at least one feedback entry.");
     return rows;
   }
-  return {day,iso,normalize,tones,counts,groups,between,urgent,issues,priorities,rate,compare,series,search,csv,parseCSV};
+  function classify(message) {
+    const positive = /\b(great|excellent|love|amazing|helpful|easy|perfect|thanks|fast|smooth)\b/i.test(message);
+    const negative = /\b(bad|hate|broken|slow|crash(?:es|ed)?|freezes?|error|failed|missing|terrible|bug|difficult|confusing)\b|not work/i.test(message);
+    const sentiment = positive && negative ? "mixed" : positive ? "positive" : negative ? "negative" : "neutral";
+    const theme = [
+      [/login|log in|sign in|password|sign up/i,"Account access"],
+      [/export|download|upload|\bcsv\b/i,"File handling"],
+      [/payment|billing|refund|checkout/i,"Payments"],
+      [/crash|freez|slow|speed|lag|load time|fast/i,"Performance"],
+      [/notification|alert|reminder/i,"Notifications"],
+      [/search|navigation|layout|menu|design/i,"Usability"]
+    ].find(([test])=>test.test(message))?.[1] || "Uncategorized";
+    return {sentiment,theme};
+  }
+  return {classify,day,iso,normalize,tones,counts,groups,between,urgent,issues,priorities,rate,compare,series,search,csv,parseCSV};
 })();
 if (typeof module !== "undefined") module.exports = Metrics;

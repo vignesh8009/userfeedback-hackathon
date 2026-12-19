@@ -4,6 +4,7 @@
   const drop = $("drop");
   const input = $("file");
   const text = $("message");
+  let collect = null;
   let csv = true;
   let messages = [];
   let reading = false;
@@ -18,11 +19,12 @@
   }
   function refresh() {
     $("length").textContent = `${text.value.length} / 2,000`;
-    $("send").disabled = sending || (csv ? reading || !messages.length : !text.value.trim());
-    $("send").textContent = sending ? "Submitting…" : "Submit feedback";
+    $("send").disabled = collect===null || sending || (csv ? reading || !messages.length : !text.value.trim());
+    $("send").textContent = sending ? "Submitting…" : collect===null ? "Continue" : collect ? "Submit feedback" : "Analyze feedback";
   }
   function mode(useCSV) {
     if (sending) return;
+    clearReport();
     csv = useCSV;
     $("csvMode").setAttribute("aria-pressed",String(csv));
     $("textMode").setAttribute("aria-pressed",String(!csv));
@@ -33,6 +35,7 @@
     if (!csv) text.focus();
   }
   function resetFile() {
+    clearReport();
     version++;
     reading = false;
     messages = [];
@@ -80,13 +83,74 @@
       if (request===version) {reading = false; refresh();}
     }
   }
+  let report = [];
+  function clearReport() {
+    report = [];
+    $("analysis").hidden = true;
+    $("results").replaceChildren();
+    $("topics").replaceChildren();
+  }
+  function showRows() {
+    const filter = $("filter").value;
+    const shown = report.filter(row=>filter==="all" || row.sentiment===filter);
+    $("results").replaceChildren(...shown.map(row=>{
+      const li = document.createElement("li");
+      const label = document.createElement("strong");
+      label.textContent = `${row.sentiment} · ${row.theme}`;
+      li.append(label,document.createTextNode(row.message));
+      return li;
+    }));
+    if (!shown.length) $("results").textContent = "No responses match this sentiment.";
+  }
+  function analyze(batch) {
+    report = batch.messages.map(message=>({
+      message,source:batch.source,date:null,severity:"unknown",...Metrics.classify(message)
+    }));
+    $("resultTitle").textContent = `Summary of ${report.length} ${report.length===1?"response":"responses"}`;
+    const counts = Metrics.counts(report);
+    for (const id of ["positive","negative","neutral","mixed"]) $(id).textContent=counts[id];
+    $("topics").replaceChildren(...Metrics.groups(report,"theme").map(group=>{
+      const item = document.createElement("div");
+      const bar = document.createElement("progress");
+      const label = document.createElement("span");
+      const count = document.createElement("b");
+      label.textContent=group.name;
+      count.textContent=group.n;
+      bar.setAttribute("aria-label",group.name);
+      bar.max=report.length;
+      bar.value=group.n;
+      item.append(label,bar,count);
+      return item;
+    }));
+    $("filter").value = "all";
+    showRows();
+    $("analysis").hidden = false;
+    $("analysis").focus({preventScroll:true});
+    $("analysis").scrollIntoView({block:"start"});
+  }
+  $("filter").onchange = showRows;
+  $("download").onclick = ()=>{
+    const a = document.createElement("a");
+    a.download = "feedback-analysis.csv";
+    a.href = URL.createObjectURL(new Blob(["\uFEFF",Metrics.csv(report)],{type:"text/csv;charset=utf-8"}));
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
   function status(online) {
-    $("connection").textContent = online ? "Ready for feedback" : "Submissions unavailable";
-    document.querySelector(".dot").style.background = online ? "#22c55e" : "#fbbf24";
+    collect = online;
+    $("connection").textContent = online ? "Ready for feedback" : "Browser analysis";
+    $("title").textContent = online ? "Share your feedback" : "Analyze feedback";
+    $("subtitle").textContent = online ? "Upload a collection of responses or write a message." :
+      "Upload a CSV or write a message to see sentiment and common themes.";
+    $("columns").textContent = online ? "Only that column will be sent." : "Only that column is analyzed.";
+    $("privacy").textContent = online ? "Please leave out passwords and personal details." :
+      "Your feedback stays in this tab. Nothing is saved online. Download the results to keep a copy.";
+    document.querySelector(".dot").style.background = online ? "#22c55e" : "#60a5fa";
+    refresh();
   }
   async function check() {
     try {
-      const response = await fetch("/api/health",{cache:"no-store"});
+      const response = await fetch("/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});
       const info = await response.json();
       status(response.ok && info.acceptingFeedback);
     } catch {status(false);}
@@ -94,7 +158,7 @@
   $("csvMode").onclick = ()=>mode(true);
   $("textMode").onclick = ()=>mode(false);
   $("clear").onclick = ()=>{resetFile();input.focus();};
-  text.oninput = ()=>{notice();refresh();};
+  text.oninput = ()=>{clearReport();notice();refresh();};
   input.onchange = ()=>preview(input.files);
   drop.ondragover = e=>{e.preventDefault();drop.classList.add("over");};
   drop.ondragleave = ()=>drop.classList.remove("over");
@@ -108,6 +172,7 @@
     event.preventDefault();
     if (sending || $("send").disabled) return;
     const batch = {source:csv?"csv":"website",messages:csv?messages:[text.value.trim()]};
+    if (!collect) {notice();analyze(batch);return;}
     sending = true;
     $("controls").disabled = true;
     notice();

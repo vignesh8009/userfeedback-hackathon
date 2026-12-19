@@ -36,7 +36,10 @@ test("public form stays accessible if owner login is not configured", async t=>{
     for(const path of ["/dashboard","/app.js","/api/feedback","/api/feedback/recent","/api/feedback/memory","/api/changes"]){
       assert.equal((await request(path)).status,403);
     }
-    assert.equal((await request("/api/health")).status,503);
+    const health=await (await request("/api/health")).json();
+    assert.equal(health.mode,"browser");
+    assert.equal(health.database,"disconnected");
+    assert.equal(health.acceptingFeedback,false);
     assert.equal((await post(request,["Offline"])).status,503);
   }
 });

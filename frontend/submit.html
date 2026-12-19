@@ -19,8 +19,8 @@
   </header>
   <main>
     <section class="panel">
-      <h2>Share your feedback</h2>
-      <p>Upload a collection of responses or write a message.</p>
+      <h2 id="title">Feedback</h2>
+      <p id="subtitle">Upload a collection of responses or write a message.</p>
       <form id="feedback">
         <fieldset id="controls">
           <legend class="sr">Send feedback</legend>
@@ -43,7 +43,7 @@
               <small>Up to 100 responses · 256 KB max</small>
             </label>
             <div class="guide">
-              <p>Include a <b>message</b>, <b>feedback</b> or <b>text</b> column.<br>Only that column will be sent.</p>
+              <p>Include a <b>message</b>, <b>feedback</b> or <b>text</b> column.<br><span id="columns">Choose a file to preview the messages.</span></p>
               <a href="/feedback-template.csv" download>Download CSV template</a>
             </div>
             <div id="preview" hidden>
@@ -60,13 +60,39 @@
             <small id="length">0 / 2,000</small>
           </div>
           <div class="actions">
-            <p>Please leave out passwords and personal details.</p>
-            <button id="send" type="submit" disabled>Submit feedback</button>
+            <p id="privacy">Please leave out passwords and personal details.</p>
+            <button id="send" type="submit" disabled>Continue</button>
           </div>
         </fieldset>
         <p id="notice" role="status" tabindex="-1" hidden></p>
       </form>
       <noscript>Enable JavaScript to preview and submit feedback.</noscript>
+    </section>
+    <section class="panel" id="analysis" tabindex="-1" hidden>
+      <div class="row">
+        <h2 id="resultTitle">Feedback summary</h2>
+        <button type="button" id="download">Download results</button>
+      </div>
+      <p>These estimates use keywords in your messages. Review them before sharing.</p>
+      <div class="totals">
+        <div>Positive<strong id="positive"></strong></div>
+        <div>Negative<strong id="negative"></strong></div>
+        <div>Neutral<strong id="neutral"></strong></div>
+        <div>Mixed<strong id="mixed"></strong></div>
+      </div>
+      <h3>Top themes</h3>
+      <div id="topics"></div>
+      <div class="row" id="filterRow">
+        <h3>Responses</h3>
+        <select id="filter" aria-label="Filter by sentiment">
+          <option value="all">All sentiments</option>
+          <option value="positive">Positive</option>
+          <option value="negative">Negative</option>
+          <option value="neutral">Neutral</option>
+          <option value="mixed">Mixed</option>
+        </select>
+      </div>
+      <ul id="results"></ul>
     </section>
   </main>
 </body>

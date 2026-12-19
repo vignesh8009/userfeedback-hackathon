@@ -25,7 +25,7 @@ Use these servers locally. Add authentication and access controls before exposin
 
 The service runs from the repository root so changes in both frontend and backend trigger deployment. Use Node 22, build with `npm ci --prefix backend --omit=dev`, start with `node backend/server.js` and check `/api/health`.
 
-Without MONGO_URI, the hosted form supports preview only and /dashboard shows labeled samples. Database routes and AI calls are disabled. Local development still uses the local database by default.
+If Render has no MONGO_URI, it points to localhost, or the connection fails, visitors can analyze feedback privately and download a CSV in their browser. This mode sends no messages to the server. The health response identifies browser mode with acceptingFeedback set to false. With no configured database, /dashboard shows labeled samples only. With a configured database, it requires owner access. Local development still uses the local database by default.
 
 To use private feedback, add these values in the Render service's Environment settings and deploy the changes together.
 

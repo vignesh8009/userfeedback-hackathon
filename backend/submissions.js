@@ -2,20 +2,7 @@ const express = require("express");
 const Feedback = require("./models/feedback");
 
 // Keep the public endpoint independent of paid AI and the owner's memory bank.
-function classify(message) {
-  const positive = /\b(great|excellent|love|amazing|helpful|easy|perfect|thanks|fast|smooth)\b/i.test(message);
-  const negative = /\b(bad|hate|broken|slow|crash(?:es|ed)?|freezes?|error|failed|missing|terrible|bug|difficult|confusing)\b|not work/i.test(message);
-  const sentiment = positive && negative ? "mixed" : positive ? "positive" : negative ? "negative" : "neutral";
-  const theme = [
-    [/login|log in|sign in|password|sign up/i,"Account access"],
-    [/export|download|upload|\bcsv\b/i,"File handling"],
-    [/payment|billing|refund|checkout/i,"Payments"],
-    [/crash|freez|slow|speed|lag|load time|fast/i,"Performance"],
-    [/notification|alert|reminder/i,"Notifications"],
-    [/search|navigation|layout|menu|design/i,"Usability"]
-  ].find(([test])=>test.test(message))?.[1] || "Uncategorized";
-  return {sentiment,theme};
-}
+const { classify } = require("../frontend/metrics");
 
 function submissions({available, save = rows => Feedback.insertMany(rows)}) {
   const router = express.Router();

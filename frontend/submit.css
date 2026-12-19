@@ -52,3 +52,27 @@ textarea { display:block; margin:10px 0; width:100%; padding:15px; border:1px so
   #send { width:100%; }
 }
 @media(max-width:380px) { .modes svg { display:none; } .panel { padding:18px 14px; } }
+
+#privacy { max-width:385px; }
+#analysis:focus { outline:none; }
+#analysis h2 { margin:0; }
+#analysis h3 { font-size:17px; margin-bottom:14px; }
+#analysis > p { margin:12px 0 20px; font-size:14px; }
+#download { padding:11px 15px; background:#eff6ff; color:#1d4ed8; }
+#download:hover { background:#dbeafe; }
+.totals { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:22px 0 28px; }
+.totals div { padding:14px; background:#f4f6f8; border-radius:10px; color:#45546a; font-size:14px; }
+.totals strong { display:block; margin-top:6px; font-size:25px; color:#111827; }
+#positive { color:#047857; }
+#negative { color:#be123c; }
+#mixed { color:#6d28d9; }
+#topics div { display:grid; align-items:center; grid-template-columns:minmax(110px,1fr) 2fr 30px; gap:12px; font-size:14px; margin:12px 0; }
+#topics progress { accent-color:#2563eb; height:16px; width:100%; }
+#topics b { text-align:right; }
+#filterRow { margin:26px 0 14px; }
+#filterRow h3 { margin:0; }
+#filter { padding:9px; background:white; border:1px solid #cbd5e1; border-radius:8px; font-size:14px; }
+#results { list-style:none; display:grid; gap:12px; max-height:420px; overflow:auto; }
+#results li { background:#f8fafc; padding:16px; border-radius:8px; white-space:pre-wrap; font-size:15px; line-height:1.5; }
+#results strong { display:block; color:#475569; font-size:13px; margin-bottom:5px; text-transform:capitalize; }
+@media(max-width:560px) { .totals {grid-template-columns:repeat(2,1fr);} }
