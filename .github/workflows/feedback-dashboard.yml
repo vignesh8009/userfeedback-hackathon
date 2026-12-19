@@ -19,6 +19,13 @@ jobs:
       - run: npm install --prefix tests --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
       - name: Install the same backend dependencies as Render
         run: npm ci --prefix backend --omit=dev
+      - name: Prepare compatible fixes for the deployment lockfile
+        run: |
+          mkdir "$RUNNER_TEMP/dependency-update"
+          cp backend/package.json backend/package-lock.json "$RUNNER_TEMP/dependency-update/"
+          cd "$RUNNER_TEMP/dependency-update"
+          npm audit fix --package-lock-only --ignore-scripts --omit=dev --no-fund || true
+          git diff --no-index --unified=2 "$GITHUB_WORKSPACE/backend/package-lock.json" package-lock.json || test "$?" -eq 1
       - name: Verify hosted access and data isolation
         run: node --test backend/hosted.test.cjs
       - name: Start Express and run the dashboard in Chrome
@@ -28,6 +35,11 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 8 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/api/health
           DASHBOARD_URL=http://127.0.0.1:5000 node tests/browser.cjs
+      - name: Verify the public dashboard and readiness on Render
+        if: github.repository == 'vignesh8009/userfeedback-hackathon'
+        env:
+          RENDER_CHECK_URL: https://feedback-synthesizer-vignesh.onrender.com
+        run: node tests/render.cjs
       - name: Check the static preview of this public revision
         if: github.repository == 'vignesh8009/userfeedback-hackathon' && github.event.repository.private == false
         continue-on-error: true
