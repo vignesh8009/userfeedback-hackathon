@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("node:path");
 const mongoose = require("mongoose");
 const cors = require("cors");
 require("dotenv").config();
@@ -18,6 +19,7 @@ const productChangeRoutes = require("./routes/productChangeRoutes");
 // Middleware
 app.use(cors());
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "..", "frontend")));
 
 // Routes
 app.use("/api/feedback", feedbackRoutes);

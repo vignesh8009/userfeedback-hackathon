@@ -51,7 +51,7 @@ async function recallFeedbackMemories(query) {
     console.error("❌ Hindsight recall failed:");
     console.error(error.message);
 
-    return [];
+    throw error;
   }
 }
 

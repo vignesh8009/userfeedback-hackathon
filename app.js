@@ -9,11 +9,11 @@ const { HindsightClient } = require("@vectorize-io/hindsight-client");
 // CONNECTIONS
 // ======================================================
 
-const groq = new Groq({
+const groq = process.env.GROQ_API_KEY && new Groq({
     apiKey: process.env.GROQ_API_KEY
 });
 
-const hindsight = new HindsightClient({
+const hindsight = process.env.HINDSIGHT_API_KEY && new HindsightClient({
     baseUrl: process.env.HINDSIGHT_BASE_URL,
     apiKey: process.env.HINDSIGHT_API_KEY
 });
@@ -187,7 +187,8 @@ Do not use markdown.
 
 async function storeFeedback(
     feedback,
-    analysis
+    analysis,
+    source
 ) {
 
     const memory = `
@@ -207,6 +208,9 @@ ${analysis.productArea}
 
 Severity:
 ${analysis.severity}
+
+Source:
+${source}
 
 Summary:
 ${analysis.summary}
@@ -810,6 +814,21 @@ Do not use markdown.
 // TEST API
 // ======================================================
 
+const { parseMemory } = require("./memory-record");
+app.get("/api/explorer", async (_req,res)=>{
+    res.set("Cache-Control","no-store");
+    if (!hindsight || !bankId) {
+        return res.status(503).json({success:false,error:"Hindsight is not configured."});
+    }
+    try {
+        const memories=await getFeedbackMemories();
+        const data=memories.map(m=>parseMemory(getMemoryText(m),m)).filter(r=>r.message);
+        res.json({success:true,data});
+    } catch {
+        res.status(502).json({success:false,error:"Unable to read feedback memories."});
+    }
+});
+
 app.get(
     "/api/test",
     (req, res) => {
@@ -1006,9 +1025,7 @@ app.post(
                 "\n📥 NEW CUSTOMER FEEDBACK"
             );
 
-            console.log(
-                feedback
-            );
+
 
 
             // ------------------------------------------
@@ -1040,7 +1057,8 @@ app.post(
 
             await storeFeedback(
                 feedback,
-                analysis
+                analysis,
+                ["website","app","email","survey","social","csv","other"].includes(req.body.source) ? req.body.source : "other"
             );
 
 
@@ -1271,7 +1289,7 @@ app.get(
 // START SERVER
 // ======================================================
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.listen(
     PORT,
