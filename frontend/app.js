@@ -52,6 +52,7 @@ async function dashboardSummary() {
     if (!response.ok) throw Error("Feedback unavailable");
     const summary = await response.json();
     if (!summary.success) throw Error("Feedback unavailable");
+    if (summary.demo === true) return sampleSummary();
     source = "memory";
     statusLabel("Hindsight Memory Active", "#22c55e");
     return summary;

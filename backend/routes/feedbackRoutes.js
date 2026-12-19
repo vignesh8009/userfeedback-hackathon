@@ -22,14 +22,13 @@ router.post("/", async (req, res) => {
   try {
     const { message, source } = req.body;
 
-    if (!message || !message.trim()) {
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Feedback message is required",
       });
     }
 
-    console.log("📝 New feedback received:", message);
 
     // Save feedback
     const feedback = await Feedback.create({
@@ -77,12 +76,11 @@ router.post("/", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error processing feedback:", error);
+    console.error("❌ Error processing feedback:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to process feedback",
-      error: error.message,
     });
   }
 });
@@ -104,12 +102,11 @@ router.get("/", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error fetching feedback:", error);
+    console.error("❌ Error fetching feedback:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to fetch feedback",
-      error: error.message,
     });
   }
 });
@@ -139,7 +136,7 @@ router.get("/summary", async (req, res) => {
       critical: 0,
     };
 
-    const themeCounts = {};
+    const themeCounts = Object.create(null);
 
     feedback.forEach((item) => {
 
@@ -178,12 +175,11 @@ router.get("/summary", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error generating summary:", error);
+    console.error("❌ Error generating summary:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to generate summary",
-      error: error.message,
     });
   }
 });
@@ -224,12 +220,11 @@ router.get("/themes", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error synthesizing themes:", error);
+    console.error("❌ Error synthesizing themes:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to synthesize themes",
-      error: error.message,
     });
   }
 });
@@ -273,12 +268,11 @@ router.get("/trends", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error analyzing trends:", error);
+    console.error("❌ Error analyzing trends:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to analyze trends",
-      error: error.message,
     });
   }
 });
@@ -327,12 +321,11 @@ router.get("/correlations", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error analyzing correlations:", error);
+    console.error("❌ Error analyzing correlations:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to analyze correlations",
-      error: error.message,
     });
   }
 });
@@ -357,12 +350,11 @@ router.get("/memory", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error recalling memories:", error);
+    console.error("❌ Error recalling memories:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to recall Hindsight memories",
-      error: error.message,
     });
   }
 });

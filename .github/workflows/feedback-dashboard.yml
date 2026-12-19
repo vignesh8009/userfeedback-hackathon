@@ -17,14 +17,17 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm install --prefix tests --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the same backend dependencies as Render
+        run: npm ci --prefix backend --omit=dev
+      - name: Verify hosted access and data isolation
+        run: node --test backend/hosted.test.cjs
       - name: Start Express and run the dashboard in Chrome
         run: |
-          node app.js &
+          NODE_ENV=production PORT=5000 node backend/server.js &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 8 --retry-delay 1 --retry-connrefused http://localhost:3000/api/test
-          DASHBOARD_URL=http://localhost:3000 node tests/browser.cjs
+          curl --fail --silent --show-error --retry 8 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/api/health
+          DASHBOARD_URL=http://127.0.0.1:5000 node tests/browser.cjs
       - name: Check the static preview of this public revision
         if: github.repository == 'vignesh8009/userfeedback-hackathon' && github.event.repository.private == false
         continue-on-error: true

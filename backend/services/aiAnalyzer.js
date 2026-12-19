@@ -1,10 +1,11 @@
 const Groq = require("groq-sdk");
 
-const groq = new Groq({
+const groq = process.env.GROQ_API_KEY && new Groq({
   apiKey: process.env.GROQ_API_KEY,
 });
 
 async function analyzeFeedback(message) {
+  if (!groq) return null;
   try {
     const completion = await groq.chat.completions.create({
       model: "openai/gpt-oss-20b",
@@ -61,7 +62,6 @@ Rules:
 
     const content = completion.choices[0].message.content;
 
-    console.log("🤖 AI response:", content);
 
     const result = JSON.parse(content);
 
@@ -77,7 +77,7 @@ Rules:
 
   } catch (error) {
     console.error("❌ AI analysis failed:");
-    console.error(error);
+    console.error('Provider status:', error.status || 'unavailable');
 
     return null;
   }

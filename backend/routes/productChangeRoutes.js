@@ -39,12 +39,11 @@ router.post("/", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error creating product change:", error);
+    console.error("❌ Error creating product change:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to create product change",
-      error: error.message,
     });
   }
 });
@@ -64,12 +63,11 @@ router.get("/", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("❌ Error fetching product changes:", error);
+    console.error("❌ Error fetching product changes:", error.name);
 
     res.status(500).json({
       success: false,
       message: "Failed to fetch product changes",
-      error: error.message,
     });
   }
 });
