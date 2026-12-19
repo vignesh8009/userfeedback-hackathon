@@ -29,7 +29,7 @@ jobs:
         if: github.repository == 'vignesh8009/userfeedback-hackathon' && github.event.repository.private == false
         continue-on-error: true
         run: |
-          for file in index.html style.css metrics.js orbit.js app.js; do
+          for file in index.html style.css app.js; do
             curl --fail --silent --show-error --location --max-time 12 "https://raw.githack.com/$GITHUB_REPOSITORY/$GITHUB_SHA/frontend/$file" --output "$RUNNER_TEMP/$file"
             cmp "frontend/$file" "$RUNNER_TEMP/$file"
             echo "Verified $file"

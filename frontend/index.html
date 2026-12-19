@@ -1,31 +1,272 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090c12">
-  <title>Feedback Synthesizer</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="metrics.js"></script>
-  <script defer src="orbit.js"></script>
-  <script defer src="app.js"></script>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Feedback Intelligence</title>
+
+    <link rel="stylesheet"
+          href="style.css">
+
 </head>
+
 <body>
-  <a class="skip" href="#content">Skip to dashboard</a>
-  <header><div class="wrap header">
-    <a class="brand" href="#overview" aria-label="Feedback Synthesizer overview">
-      <svg viewBox="0 0 40 40" width="37" height="37" aria-hidden="true">
-        <defs><linearGradient id="brand" x2="1" y2="1"><stop stop-color="#a2ffe9"/><stop offset="1" stop-color="#30d7bc"/></linearGradient></defs>
-        <path stroke="url(#brand)" stroke-linecap="round" stroke-width="4.6" d="M5 17v7m7-14v20m7-25v30m7-23v15m7-11v6"/>
-      </svg>
-      <span>Feedback <b>Synthesizer</b></span>
-    </a>
-    <nav aria-label="Main"></nav>
-    <div class="actions" id="actions"></div>
-  </div></header>
-  <main class="wrap" id="content" tabindex="-1"></main>
-  <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
-  <div id="toast" hidden role="status"></div>
-  <noscript>Enable JavaScript to view the feedback dashboard.</noscript>
+
+    <header>
+
+        <div>
+
+            <h1>🧠 Feedback Intelligence</h1>
+
+            <p>
+                AI-powered customer feedback synthesizer
+            </p>
+
+        </div>
+
+        <div class="status">
+
+            <span class="dot"></span>
+
+            Hindsight Memory Active
+
+        </div>
+
+    </header>
+
+
+    <main>
+
+
+        <!-- ============================= -->
+        <!-- KPI CARDS -->
+        <!-- ============================= -->
+
+        <section class="cards">
+
+            <div class="card">
+
+                <h3>Total Feedback</h3>
+
+                <div id="totalFeedback">
+                    --
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>Positive</h3>
+
+                <div id="positive">
+                    --
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>Negative</h3>
+
+                <div id="negative">
+                    --
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>Emerging Issues</h3>
+
+                <div id="issues">
+                    --
+                </div>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- ============================= -->
+        <!-- MAIN GRID -->
+        <!-- ============================= -->
+
+        <section class="grid">
+
+
+            <!-- TOP THEMES -->
+
+            <div class="panel">
+
+                <h2>🔥 Top Feedback Themes</h2>
+
+                <div id="themes">
+
+                    Loading...
+
+                </div>
+
+            </div>
+
+
+            <!-- SENTIMENT -->
+
+            <div class="panel">
+
+                <h2>😊 Sentiment</h2>
+
+                <div class="sentiment">
+
+                    <div>
+
+                        <span
+                            id="sentimentValue">
+                            --
+                        </span>
+
+                        <small>
+                            Overall sentiment
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+        </section>
+
+
+
+        <!-- ============================= -->
+        <!-- TREND -->
+        <!-- ============================= -->
+
+        <section class="panel">
+
+            <h2>📈 Customer Feedback Trend</h2>
+
+            <div class="trend">
+
+                <div class="trend-line">
+
+                    <span>Sep 1</span>
+
+                    <span>Sep 10</span>
+
+                    <span>Sep 20</span>
+
+                    <span>Sep 28</span>
+
+                </div>
+
+                <div class="trend-message"
+                     id="trendMessage">
+
+                    Loading trend...
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- ============================= -->
+        <!-- EMERGING PROBLEMS -->
+        <!-- ============================= -->
+
+        <section class="panel">
+
+            <h2>🚨 Emerging Problems</h2>
+
+            <div id="problems">
+
+                Loading...
+
+            </div>
+
+        </section>
+
+
+
+        <!-- ============================= -->
+        <!-- PRODUCT CHANGE -->
+        <!-- ============================= -->
+
+        <section class="panel">
+
+            <h2>🚀 Product Change Analysis</h2>
+
+            <div id="releaseAnalysis">
+
+                Loading...
+
+            </div>
+
+        </section>
+
+
+
+        <!-- ============================= -->
+        <!-- ASK MEMORY -->
+        <!-- ============================= -->
+
+        <section class="panel ask">
+
+            <h2>🧠 Ask Feedback Memory</h2>
+
+            <p>
+                Ask questions about historical customer feedback.
+            </p>
+
+            <div class="ask-box">
+
+                <input
+                    id="question"
+                    type="text"
+                    placeholder="Example: What are customers complaining about most?"
+                >
+
+                <button onclick="askMemory()">
+                    Ask
+                </button>
+
+            </div>
+
+            <div id="answer"
+                 class="answer">
+
+            </div>
+
+        </section>
+
+
+    </main>
+
+
+    <footer>
+
+        <p>
+            Powered by Groq + Hindsight
+        </p>
+
+    </footer>
+
+
+    <script src="app.js"></script>
+
 </body>
+
 </html>

@@ -852,6 +852,9 @@ app.get(
 app.get(
     "/api/summary",
     async (req, res) => {
+        if (!hindsight || !bankId || !groq) {
+            return res.status(503).json({success:false,error:"Feedback providers are not configured."});
+        }
 
         try {
 
