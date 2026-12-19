@@ -11,7 +11,12 @@ async function verify(){
       const page=await browser.newPage({viewport:{width,height:900},reducedMotion:width===320?"reduce":"no-preference"});
       page.setDefaultTimeout(6000);
       page.on("pageerror",error=>errors.push(error.message));
-      await page.goto(pathToFileURL(path.resolve("frontend/index.html")).href);
+      const url=process.env.DASHBOARD_URL || pathToFileURL(path.resolve("frontend/index.html")).href;
+      const response=await page.goto(url);
+      if(process.env.DASHBOARD_URL){
+        assert.equal(response.status(),200);
+        await page.waitForFunction(()=>document.querySelector(".status")?.textContent.trim()==="Demo data");
+      }
       await page.locator(".legend-row").first().waitFor();
       const checkWidth=async()=>{
         const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);

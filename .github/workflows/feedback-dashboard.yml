@@ -17,7 +17,23 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm install --prefix tests --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
-      - run: node tests/browser.cjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start Express and run the dashboard in Chrome
+        run: |
+          node app.js &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 8 --retry-delay 1 --retry-connrefused http://localhost:3000/api/test
+          DASHBOARD_URL=http://localhost:3000 node tests/browser.cjs
+      - name: Check the static preview of this public revision
+        if: github.repository == 'vignesh8009/userfeedback-hackathon' && github.event.repository.private == false
+        continue-on-error: true
+        run: |
+          for file in index.html style.css metrics.js orbit.js app.js; do
+            curl --fail --silent --show-error --location --max-time 12 "https://raw.githack.com/$GITHUB_REPOSITORY/$GITHUB_SHA/frontend/$file" --output "$RUNNER_TEMP/$file"
+            cmp "frontend/$file" "$RUNNER_TEMP/$file"
+            echo "Verified $file"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
