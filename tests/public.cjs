@@ -15,6 +15,8 @@ async function checkForm(browser,url,live=false,collect=false) {
       if(live || !collect) return route.abort();
       return route.continue();
     });
+    // Keep the single entry after both CSV dates regardless of the test runner clock.
+    await page.clock.setFixedTime(new Date("2026-05-03T12:00:00Z"));
     const res=await page.goto(url,{waitUntil:"domcontentloaded"});
     assert.equal(res.status(),200);
     assert.equal(res.headers()["www-authenticate"],undefined);
@@ -54,6 +56,12 @@ async function checkForm(browser,url,live=false,collect=false) {
       await page.getByText(/Imported 2 records/).waitFor();
       assert.equal(await page.locator(".preview").count(),0);
       assert.deepEqual(await page.locator(".metric strong").allTextContents(),["3","2","2","3"]);
+      assert.equal(await page.innerText(".trends .tag"),"Stable");
+      await page.getByLabel("Release date").fill("2026-05-02");
+      const comparison=await page.innerText(".release-panel .sample-head");
+      assert.match(comparison,/0 of 1 negative/);
+      assert.match(comparison,/2 of 2 negative/);
+      assert.match(comparison,/\+100 percentage points/);
       await page.locator(".recharts-pie-sector").first().waitFor();
       await page.locator(".recharts-bar-rectangle").first().waitFor();
       await page.locator(".refresh").click();
@@ -68,6 +76,7 @@ async function checkForm(browser,url,live=false,collect=false) {
       await page.locator(".metric strong").first().getByText("3",{exact:true}).waitFor();
       await page.getByText("Clear this tab",{exact:true}).click();
       assert.equal(await page.locator(".metric strong").first().innerText(),"0");
+      if (!collect && [1440,390,320].includes(width)) await checkTwentyFive(page,select,width,live);
     }
     assert.equal(writes.length,collect&&!live?2:0);
     assert.doesNotMatch(JSON.stringify(writes),/@example/);
@@ -76,6 +85,57 @@ async function checkForm(browser,url,live=false,collect=false) {
     console.log(`Verified ${live?"Render":"local"} Synthesizer at ${width}px, ${run?"analysis, import, charts, export":"preview only"}, ${writes.length} writes`);
   }
 }
+async function checkTwentyFive(page,select,width,live){
+  const rows=Array.from({length:25},(_,index)=>{
+    const message=index===0?"The latest update makes checkout easy":index<10?"Great support":"Slow search";
+    return message+" ticket "+(index+1)+",app";
+  });
+  await select("message,source\n"+rows.join("\n"));
+  await page.getByText("CSV Preview",{exact:true}).waitFor();
+  await page.click("#import");
+  await page.getByText(/Imported 25 records/).waitFor();
+  assert.equal(await page.innerText(".trends .tag"),"Snapshot");
+  assert.equal(await page.locator(".snapshot-row").count(),3);
+  assert.match(await page.innerText(".snapshot-rows"),/15 of 25 \(60%\)/);
+  assert.match(await page.innerText(".release-count"),/1 of 25/);
+  await page.click(".release-quotes summary");
+  assert.match(await page.innerText(".release-quotes ul"),/latest update/);
+  const split=page.getByLabel("Last row before release");
+  await split.fill("25");
+  await page.locator(".release-panel .invalid").waitFor();
+  assert.equal(await page.locator(".release-panel .sample-head").count(),0);
+  await split.fill("10");
+  const release=await page.innerText(".release-panel .sample-head");
+  assert.match(release,/0 of 10 negative/);
+  assert.match(release,/15 of 15 negative/);
+  assert.match(release,/\+100 percentage points/);
+  const search=page.getByLabel("Search feedback");
+  await search.fill("ticket 25");
+  assert.equal(await page.locator(".feedback-memory li").count(),1);
+  assert.match(await page.innerText(".feedback-memory ul"),/Slow search ticket 25/);
+  await search.fill("something-unrelated");
+  await page.getByText(/No matches/).waitFor();
+  await search.fill("");
+  await page.getByText("Show more feedback").click();
+  assert.equal(await page.locator(".feedback-memory li").count(),15);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(!live) await page.screenshot({path:`overview-snapshot-${width}.png`,fullPage:true});
+  // Model the old browser data format, where an undated CSV was stamped on import.
+  if(width===1440) await page.evaluate(()=>{
+    const key="feedback-synthesizer.session.v1";
+    const rows=JSON.parse(sessionStorage.getItem(key));
+    for(const row of rows) { delete row.dateOrigin; row.date=20700; }
+    sessionStorage.setItem(key,JSON.stringify(rows));
+  });
+  await page.reload();
+  await page.locator(".metric strong").first().getByText("25",{exact:true}).waitFor();
+  assert.equal(await page.innerText(".trends .tag"),"Snapshot");
+  if (width===1440) assert.match(await page.innerText(".trends"),/Earlier imports/);
+  await page.getByText("Clear this tab",{exact:true}).click();
+  assert.equal(await page.locator(".feedback-memory li").count(),0);
+  console.log(`Verified ${live?"Render":"local"} 25 undated rows at ${width}px, release evidence, split, search, reload and clear`);
+}
+
 async function localForm(browser){
   const {createApp}=require("../backend/server");
   const rows=[];

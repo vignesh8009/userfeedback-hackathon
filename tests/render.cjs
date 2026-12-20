@@ -20,7 +20,7 @@ async function verify(url) {
   }
   assert.equal(health?.success,true,"The Render service did not become ready");
   console.log("Render health check passed. Mode:",health.mode);
-  if (health.interface!=="synthesizer") {
+  if (health.interface!=="synthesizer" || health.reportVersion!==2) {
     console.log("Previous release is still serving. Re-run this check after deployment.");
     return;
   }

@@ -2,6 +2,7 @@ import React, {useState, useEffect, useMemo, useRef} from "react";
 import {createRoot} from "react-dom/client";
 import {ResponsiveContainer, PieChart, Pie, Legend, Tooltip, XAxis, YAxis, CartesianGrid, BarChart, Bar} from "recharts";
 import {analyze, summarize, downloadReport, channels, levels, tones} from "./report.js";
+import {TrendPanel, ReleasePanel, FeedbackMemory} from "./Insights.jsx";
 import "./dashboard.css";
 
 const title = word=>word.charAt(0).toUpperCase()+word.slice(1);
@@ -11,7 +12,7 @@ const memoryKey = "feedback-synthesizer.session.v1";
 function readSession(){
   try {
     const data = JSON.parse(sessionStorage.getItem(memoryKey) || "[]");
-    return Array.isArray(data) ? data.slice(-1000).map(analyze) : [];
+    return Array.isArray(data) ? data.slice(-1000).map(row=>analyze({...row,dateOrigin:row.dateOrigin || "legacy"})) : [];
   } catch {return [];}
 }
 
@@ -76,7 +77,8 @@ function Dashboard() {
       const invalid=parsed.findIndex(r=>r.message.length>2000 || r.message.includes("\u0000"));
       if(invalid>=0)throw Error("Check message "+(invalid+1)+". Use at most 2,000 characters.");
       setUpload(parsed);
-      setHint(parsed.length+" feedback records found.");
+      const dated=parsed.filter(row=>Number.isInteger(row.date)).length;
+      setHint(parsed.length+" feedback records found. "+dated+" with dates.");
     } catch(error) {
       if(id===reading.current) setHint(error.message);
     }
@@ -114,7 +116,7 @@ function Dashboard() {
   function submit(event){
     event.preventDefault();
     if(!draft.trim()){setNote("Please enter feedback.");return;}
-    processBatch([{message:draft,source:channel}],"website");
+    processBatch([{message:draft,source:channel,date:Metrics.day(Date.now()),dateOrigin:"entry"}],"website");
   }
   const help=server?"Messages and their source will be shared with the site owner.":"Analysis uses keywords in this tab. Nothing is saved online.";
   return <>
@@ -151,7 +153,7 @@ function Dashboard() {
 
     <section className="paper bulk">
       <div className="importer">
-        <Heading detail="Upload multiple customer feedback records for analysis.">📂 Bulk CSV Feedback Upload</Heading>
+        <Heading detail="Include a message column. Add source and date (YYYY-MM-DD) for comparisons.">📂 Bulk CSV Feedback Upload</Heading>
         <div className="drop" onDragOver={event=>event.preventDefault()} onDrop={event=>{
           event.preventDefault();
           if(!busy && event.dataTransfer.files.length===1) selectFile(event.dataTransfer.files[0]);
@@ -233,13 +235,7 @@ function Results({rows,report}) {
         </article>)}
       </div>
     </section>
-    <section className="paper trends">
-      <div className="between"><Heading detail="How user feedback is changing over time">📈 Emerging Trends</Heading>
-        <span className="tag">{trend.label}</span></div>
-      <p>{trend.summary}</p>
-      {trend.items.length===0 && <p className="empty">No trends available.</p>}
-      {trend.items.map(t=><div key={t.name} className="between shift"><b>{t.name}</b><span>{t.a} → {t.b} mentions</span></div>)}
-    </section>
+    <TrendPanel rows={rows} trend={trend}/>
     <section className="paper">
       <Heading detail="Automatically generated from feedback themes, severity and sentiment">🎯 Recommended Product Actions</Heading>
       <div className="tiles recommendations">
@@ -254,14 +250,8 @@ function Results({rows,report}) {
         })}
       </div>
     </section>
-    <section className="paper">
-      <Heading detail="Feedback patterns observed around product releases">🔗 Product Change Correlations</Heading>
-      <p className="empty">No release history is available in this tab.</p>
-    </section>
-    <section className="paper">
-      <Heading detail="Relevant historical feedback recalled from long-term memory">🧠 Hindsight Memory</Heading>
-      <p className="empty">Historical feedback is private to the site owner.</p>
-    </section>
+    <ReleasePanel key={rows.length} rows={rows} trend={trend}/>
+    <FeedbackMemory rows={rows}/>
   </>;
 }
 

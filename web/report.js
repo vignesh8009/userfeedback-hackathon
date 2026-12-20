@@ -26,7 +26,8 @@ function analyze(input) {
   const sentiment = tones.includes(input.sentiment) ? input.sentiment : estimated;
   const severity = levels.includes(input.severity) ? input.severity : critical ? "critical" : severe ? "high" : negative || sentiment==="negative" ? "medium" : "low";
   return {message,source,sentiment,severity,category:match?.[2] || "Other",
-    date:Number.isInteger(input.date)?input.date:Metrics.day(Date.now()),
+    date:Number.isInteger(input.date)?input.date:null,
+    dateOrigin:input.dateOrigin || (Number.isInteger(input.date)?"provided":"undated"),
     theme:input.theme && input.theme!=="Uncategorized" ? input.theme.slice(0,90) : match?.[1] || "General feedback",
     next:match?.[3] || "Review the feedback and ask for specific examples before prioritizing changes."};
 }
@@ -41,24 +42,60 @@ function summarize(records) {
     return {name,n,sentiment:winners.length===1?winners[0]:"mixed",severity:levels[Math.max(...items.map(item=>levels.indexOf(item.severity)))],
       negative:c.negative,positive:c.positive,next:items[0].next};
   });
-  const days = [...new Set(records.map(r=>r.date))].sort((a,b)=>a-b);
-  let trend={label:"stable",summary:records.length?"Add feedback from another date to compare changes.":"No trend summary available.",items:[]};
-  if (days.length>1) {
-    const [previous,current]=days.slice(-2);
-    const first=records.filter(r=>r.date===previous);
-    const last=records.filter(r=>r.date===current);
-    const change=Math.round(Metrics.rate(last)-Metrics.rate(first));
-    trend={
-      label:change>0?"worsening":change<0?"improving":"stable",
-      summary:`Negative feedback went from ${Math.round(Metrics.rate(first))}% on ${Metrics.iso(previous)} to ${Math.round(Metrics.rate(last))}% on ${Metrics.iso(current)}.`,
-      items:themes.map(t=>{
-        const a=first.filter(r=>r.theme===t.name).length;
-        const b=last.filter(r=>r.theme===t.name).length;
-        return {name:t.name,a,b};
-      }).filter(t=>t.a!==t.b).sort((a,b)=>Math.abs(b.b-b.a)-Math.abs(a.b-a.a)).slice(0,6)
-    };
+  return {count,heights,themes,trend:trendReport(records,themes)};
+}
+
+function fmtPercent(n,total) {
+  return Number((100*n/total).toFixed(1))+"%";
+}
+
+function compareGroups(before,after) {
+  if (!before.length || !after.length) return null;
+  const a=Metrics.counts(before).negative;
+  const b=Metrics.counts(after).negative;
+  const delta=Number((100*(b/after.length-a/before.length)).toFixed(1));
+  const left=new Map(Metrics.groups(before,"theme").map(group=>[group.name,group.n]));
+  const right=new Map(Metrics.groups(after,"theme").map(group=>[group.name,group.n]));
+  const movements=[...new Set([...left.keys(),...right.keys()])].map(name=>{
+    const from=left.get(name)||0;
+    const to=right.get(name)||0;
+    return {name,from,to,shareChange:to/after.length-from/before.length};
+  }).sort((u,v)=>Math.abs(v.shareChange)-Math.abs(u.shareChange)||v.to-u.to||u.name.localeCompare(v.name));
+  return {
+    from:{negative:a,n:before.length,rate:fmtPercent(a,before.length)},
+    to:{negative:b,n:after.length,rate:fmtPercent(b,after.length)},
+    delta,movements:movements.slice(0,5)
+  };
+}
+
+function trendReport(rows,themes) {
+  const dated = rows.filter(row=>Number.isInteger(row.date)&&row.dateOrigin!=="legacy");
+  const days=[...new Set(dated.map(r=>r.date))].sort((a,b)=>a-b);
+  if(days.length<2) {
+    return {days,dated,label:rows.length?"Snapshot":"Awaiting feedback",items:themes.slice(0,5)};
   }
-  return {count,heights,themes,trend};
+  const [from,to]=days.slice(-2);
+  const comparison=compareGroups(dated.filter(r=>r.date===from),dated.filter(r=>r.date===to));
+  const label=comparison.delta===0?"Stable":comparison.delta<0?"Improving":"Worsening";
+  return {label,days,dated,from,to,comparison};
+}
+
+function mentionsChange(row) {
+  return /\b(?:updates?|updated|upgrades?|upgraded|releases?|released|rollout|rolled out|redesign(?:ed)?|patch(?:es|ed)?|new (?:version|layout|interface|design|feature|dashboard)|version\s+\d+(?:\.\d+)*|v\d+(?:\.\d+)+)\b/i.test(row.message);
+}
+
+function releaseReport(rows,mode,value) {
+  if (!value) return null;
+  if (mode==="order") {
+    const split=Number(value);
+    if (!Number.isInteger(split)||split<1||split>=rows.length) return null;
+    return compareGroups(rows.slice(0,split),rows.slice(split));
+  }
+  if(mode!=="date")return null;
+  const cutoff=Metrics.day(value);
+  if(cutoff===null)return null;
+  const valid=rows.filter(r=>Number.isInteger(r.date)&&r.dateOrigin!=="legacy");
+  return compareGroups(valid.filter(r=>r.date<cutoff),valid.filter(r=>r.date>=cutoff));
 }
 
 function downloadReport(rows) {
@@ -69,4 +106,4 @@ function downloadReport(rows) {
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 
-export {analyze, summarize, downloadReport, channels, levels, tones};
+export {analyze, summarize, downloadReport, channels, levels, tones, fmtPercent, mentionsChange, releaseReport};

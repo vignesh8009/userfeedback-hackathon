@@ -8,9 +8,17 @@ Use Node 22.12 or newer. From the repository root run `npm ci --prefix backend -
 
 ## Share feedback
 
-Visitors can import a CSV with one message, feedback or text column and an optional source column. Each file can contain up to 100 messages, with up to 2,000 characters per message and a maximum file size of 256 KB. A date column can be used for trends. The dashboard uses keyword estimates for unlabeled records. It keeps the latest 1,000 entries in the current browser session and offers a CSV export. Clearing the tab removes its local report only.
+Visitors can import a CSV with one message, feedback or text column and an optional source column. Each file can contain up to 100 messages, with up to 2,000 characters per message and a maximum file size of 256 KB. Use the date column (YYYY-MM-DD) for comparisons. Undated imports contribute to theme counts without being assigned the upload date. The dashboard uses keyword estimates for unlabeled records. It keeps the latest 1,000 entries in the current browser session and offers a CSV export. Clearing the tab removes its local report only.
 
 With a reachable database, the public form sends messages and allowed source labels to POST /api/submissions. Personal metadata such as extra email columns stays in the browser. With storage unavailable the site operates entirely in the browser. /api/health reports interface, database status and acceptingFeedback. Owner records, release history and AI memory are never requested by the public frontend.
+
+## Feedback analysis
+
+Emerging Trends compares the negative share for the latest two known dates. With fewer dates it shows a theme snapshot. Rows retained from earlier versions may contain the import date, so they stay searchable and contribute to totals but are excluded from date comparisons.
+
+Product Change Correlations identifies messages that refer to an update or version. Enter a release date to compare dated messages, or specify the last row before release if you know how the records are ordered. These comparisons describe differences in the provided feedback and do not establish causation.
+
+Feedback Memory searches the current tab by message, source, theme, sentiment and severity. It never queries the owner's Hindsight bank.
 
 ## Render settings
 
