@@ -1,0 +1,26 @@
+message,source,date
+"The dashboard is slow when I switch to the monthly view.",website,2026-12-13
+"The login screen freezes after I enter my verification code.",app,2026-12-13
+"The support team gave me a helpful explanation of our team settings.",survey,2026-12-13
+"The CSV export is missing the last column in every file.",email,2026-12-13
+"I was charged twice for one payment on the annual plan.",website,2026-12-14
+"The notification settings are confusing. I keep getting reminders at night.",app,2026-12-14
+"Please add a way to share a saved search with my team.",survey,2026-12-14
+"The dashboard is extremely slow for accounts with more than 50 projects.",email,2026-12-14
+"I love the dark mode, but the menu icons are difficult to read.",social,2026-12-15
+"Password reset failed twice even though I used the newest link.",app,2026-12-15
+"The dashboard freezes when I change the date range.",website,2026-12-15
+"The support agent was great and stayed until I finished the setup.",survey,2026-12-15
+"After the update, the dashboard loads in two seconds. Great improvement.",website,2026-12-16
+"The new version makes login easy with my fingerprint.",app,2026-12-16
+"Since the release, my weekly CSV export has the wrong dates.",email,2026-12-16
+"The redesign makes it easy to find the notification settings.",survey,2026-12-16
+"The checkout confirmation now shows the correct total. Excellent fix.",website,2026-12-17
+"Love the new layout, but the text on small screens is confusing.",app,2026-12-17
+"Please add a scheduled export for the finance team.",email,2026-12-17
+"The latest update fixed the dashboard loading delay. It feels smooth now.",social,2026-12-17
+"The search results are missing projects created this morning.",app,2026-12-18
+"The new version sends delayed notifications when my phone is locked.",survey,2026-12-18
+"The refund arrived within an hour. Thanks for the quick response.",email,2026-12-18
+"The CSV download is reliable again after the patch.",website,2026-12-18
+"The latest update made the dashboard load smoothly on mobile. Great work.",app,2026-12-18
