@@ -1,15 +1,17 @@
+import {solutionFor} from "./solutions.js";
+
 const channels = ["website","app","email","social","survey","csv","other"];
 const topics = [
-  [/dashboard.*(?:slow|latency|load|freeze)|(?:slow|latency).*dashboard/i, "Dashboard performance", "Performance", "Measure dashboard load times and check the slowest queries."],
-  [/\b(?:password|login|log[ -]?in|sign[ -]?in|sign[ -]?up|otp|authentication)\b/i, "Account access", "Authentication", "Test the sign-in and recovery flow across devices."],
-  [/bill(?:ing)?|charg(?:e|ed)|refund|pay(?:ment)?|checkout|price|pricing/i,"Payments and billing","Billing","Trace the checkout and payment confirmation steps."],
-  [/export|import|download|upload|\bcsv\b|report/i,"Reports and exports","File handling","Check exported rows and fields against the source data."],
-  [/notif|alerts?|reminders?|emails?/i,"Notifications","Communication","Check delivery delays, frequency and notification settings."],
-  [/crash|freez|slow|speed|lag|latency|load|fast|unresponsive/i,"Performance","Reliability","Measure response times and investigate the slowest requests."],
-  [/search|filter/i,"Search and filters","Usability","Review the searches and filters that failed to return expected results."],
-  [/support|helpdesk|customer service/i,"Customer support","Service","Review response times and follow up on unresolved requests."],
-  [/color|dark mode|design|layout|interface|navigation|menu|easy|confusing/i,"User experience","Usability","Test the main navigation paths with customers."],
-  [/feature|request|would like|please add/i,"Feature requests","Product","Compare the requested changes with the product roadmap."],
+  [/dashboard.*(?:slow|latency|load|freeze)|(?:slow|latency).*dashboard/i, "Dashboard performance", "Performance"],
+  [/\b(?:password|login|log[ -]?in|sign[ -]?in|sign[ -]?up|otp|authentication)\b/i, "Account access", "Authentication"],
+  [/bill(?:ing)?|charg(?:e|ed)|refund|pay(?:ment)?|checkout|price|pricing/i,"Payments and billing","Billing"],
+  [/export|import|download|upload|\bcsv\b|report/i,"Reports and exports","File handling"],
+  [/notif|alerts?|reminders?|emails?/i,"Notifications","Communication"],
+  [/crash|freez|slow|speed|lag|latency|load|fast|unresponsive/i,"Performance","Reliability"],
+  [/search|filter/i,"Search and filters","Usability"],
+  [/support|helpdesk|customer service/i,"Customer support","Service"],
+  [/color|dark mode|design|layout|interface|navigation|menu|easy|confusing/i,"User experience","Usability"],
+  [/feature|request|would like|please add/i,"Feature requests","Product"],
 ];
 const tones = ["positive","negative","neutral","mixed"];
 const levels = ["low","medium","high","critical"];
@@ -28,8 +30,7 @@ function analyze(input) {
   return {message,source,sentiment,severity,category:match?.[2] || "Other",
     date:Number.isInteger(input.date)?input.date:null,
     dateOrigin:input.dateOrigin || (Number.isInteger(input.date)?"provided":"undated"),
-    theme:input.theme && input.theme!=="Uncategorized" ? input.theme.slice(0,90) : match?.[1] || "General feedback",
-    next:match?.[3] || "Review the feedback and ask for specific examples before prioritizing changes."};
+    theme:input.theme && input.theme!=="Uncategorized" ? input.theme.slice(0,90) : match?.[1] || "General feedback"};
 }
 
 function summarize(records) {
@@ -39,8 +40,10 @@ function summarize(records) {
     const c=Metrics.counts(items);
     const top=Math.max(...tones.map(t=>c[t]));
     const winners=tones.filter(t=>c[t]===top);
-    return {name,n,sentiment:winners.length===1?winners[0]:"mixed",severity:levels[Math.max(...items.map(item=>levels.indexOf(item.severity)))],
-      negative:c.negative,positive:c.positive,next:items[0].next};
+    const open=items.filter(entry=>!entry.resolved);
+    const lead=(open.length?open:items).reduce((a,b)=>levels.indexOf(b.severity)>levels.indexOf(a.severity)?b:a);
+    return {name,n,lead,openCount:open.length,sentiment:winners.length===1?winners[0]:"mixed",severity:levels[Math.max(...items.map(item=>levels.indexOf(item.severity)))],
+      negative:c.negative,positive:c.positive};
   });
   return {count,heights,themes,trend:trendReport(records,themes)};
 }
@@ -99,8 +102,12 @@ function releaseReport(rows,mode,value) {
 }
 
 function downloadReport(rows) {
+  const records=rows.map(row=>{
+    const {title,check,action,verify}=solutionFor(row);
+    return {...row,status:row.resolved?"Resolved":"Open",solution:title,check,action,verify};
+  });
   const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob(["\uFEFF",Metrics.csv(rows)],{type:"text/csv;charset=utf-8"}));
+  link.href=URL.createObjectURL(new Blob(["\uFEFF",Metrics.csv(records,["status","solution","check","action","verify"])],{type:"text/csv;charset=utf-8"}));
   link.download="feedback-analysis.csv";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);

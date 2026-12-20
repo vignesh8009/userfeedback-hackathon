@@ -73,14 +73,15 @@ const Metrics = (() => {
       return tokens.every(token => fields.includes(token));
     });
   }
-  function csv(rows) {
+  function csv(rows, extraFields = []) {
     const cell = value => {
       let s = String(value);
       if (/^[\s\u0000]*[=+@-]|^[\t\r\n]/.test(s)) s = "'" + s;
       return '"' + s.replaceAll('"', '""') + '"';
     };
-    return ["message,theme,sentiment,severity,source,date",
-      ...rows.map(r=>[r.message,r.theme,r.sentiment,r.severity,r.source,r.date===null?"":iso(r.date)].map(cell).join(","))].join("\r\n");
+    const header = ["message,theme,sentiment,severity,source,date",...extraFields.map(cell)].join(",");
+    return [header,
+      ...rows.map(r=>[r.message,r.theme,r.sentiment,r.severity,r.source,r.date===null?"":iso(r.date),...extraFields.map(key=>r[key]??"")].map(cell).join(","))].join("\r\n");
   }
   function parseCSV(input, {singleMessageColumn=false}={}) {
     let field="", quoted=false, row=[], table=[];

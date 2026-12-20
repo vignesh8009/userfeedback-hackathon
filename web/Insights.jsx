@@ -1,4 +1,5 @@
-import React, {useMemo, useState} from "react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
+import {Solution} from "./Solution.jsx";
 import {fmtPercent, mentionsChange, releaseReport} from "./report.js";
 
 function SampleComparison({data,left,right}) {
@@ -51,7 +52,7 @@ export function TrendPanel({rows,trend}){
   </section>;
 }
 
-function Record({entry,number}) {
+function Record({entry,number,expanded,onToggle,busy}) {
   const valid=entry.dateOrigin!=="legacy" && Number.isInteger(entry.date);
   return <li className="record">
     <div className="record-details">
@@ -61,10 +62,11 @@ function Record({entry,number}) {
       <span className={"tag "+entry.sentiment}>{entry.sentiment}</span>
     </div>
     <p>{entry.message}</p>
+    <Solution entry={entry} expanded={expanded} onToggle={onToggle} busy={busy}/>
   </li>;
 }
 
-export function ReleasePanel({rows,trend}) {
+export function ReleasePanel({rows,trend,onToggle,busy}) {
   const [method,setMethod]=useState("");
   const [date,setDate]=useState("");
   const [split,setSplit]=useState("");
@@ -82,7 +84,7 @@ export function ReleasePanel({rows,trend}) {
       <div className="release-count"><b>{mentions.length} of {total}</b> {mentions.length===1?"response mentions":"responses mention"} an update, redesign or version.</div>
       {mentions.length>0 && <details className="release-quotes">
         <summary>Read matching feedback</summary>
-        <ul>{mentions.map(r=><Record {...r} key={r.number}/>)}</ul>
+        <ul>{mentions.map(r=><Record {...r} key={r.entry.id} onToggle={onToggle} busy={busy}/>)}</ul>
       </details>}
       {total===1?<p>Add another response to compare two groups.</p>:<>
         <div className="comparison-tools">
@@ -111,27 +113,57 @@ export function ReleasePanel({rows,trend}) {
   </section>;
 }
 
-export function FeedbackMemory({rows}) {
+export function FeedbackMemory({rows,view,onToggle,busy}) {
   const [query,setQuery]=useState("");
   const [limit,setLimit]=useState(5);
+  const [filter,setFilter]=useState("All");
+  const [scope,setScope]=useState(view.scope);
+  const panel=useRef(null);
+  useEffect(()=>{
+    if(!view.scope)return;
+    panel.current.focus({preventScroll:true});
+    panel.current.scrollIntoView({block:"start"});
+  },[view]);
+  const scoped=useMemo(()=>{
+    const all=rows.map((entry,i)=>({entry,number:i+1}));
+    if(!scope)return all;
+    if(scope.theme)return all.filter(r=>r.entry.theme===scope.theme)
+      .sort((a,b)=>Number(b.entry.id===scope.lead)-Number(a.entry.id===scope.lead));
+    return all.filter(r=>r.entry.id>=scope.start && r.entry.id<=scope.end);
+  },[scope,rows]);
   const matches=useMemo(()=>{
-    const selected=new Set(Metrics.search(rows,query));
-    return rows.map((entry,i)=>({entry,number:i+1})).filter(r=>selected.has(r.entry));
-  },[query,rows]);
-  return <section className="paper insights feedback-memory">
+    const selected=new Set(Metrics.search(scoped.map(r=>r.entry),query));
+    return scoped.filter(r=>selected.has(r.entry) && (filter==="All" || r.entry.resolved===(filter==="Resolved")));
+  },[query,scoped,filter]);
+  const resolved=scoped.filter(r=>r.entry.resolved).length;
+  function resetFilters(){
+    setScope(null);setFilter("All");setQuery("");setLimit(5);
+  }
+  return <section className="paper insights feedback-memory" tabIndex={-1} ref={panel} aria-label="Feedback solutions">
     <div className="between">
       <div className="heading"><h2>🧠 Feedback Memory</h2>
-        <p>Search the feedback in this tab. The owner’s Hindsight history stays private.</p></div>
+        <p>Open <b>How to solve</b> for steps based on keywords. Mark a response as resolved after you verify the outcome.</p></div>
       <span className="tag">This tab only</span>
     </div>
     {!rows.length?<p>Messages you analyze in this tab will appear here.</p>:<>
+      <div className="plan-filters">
+        <div className="switch" role="group" aria-label="Filter by resolution">
+          {[["All",scoped.length],["Open",scoped.length-resolved],["Resolved",resolved]].map(([name,n])=>
+            <button type="button" aria-pressed={filter===name} key={name}
+              onClick={()=>{setFilter(name);setLimit(5);}}>{name} ({n})</button>)}
+        </div>
+        {scope && <button type="button" className="scope" onClick={resetFilters}>
+          {scope.theme || "Latest CSV"} · Show all feedback ×
+        </button>}
+      </div>
       <div className="recall-controls">
         <input type="search" placeholder="Search messages, themes, sources or sentiment" aria-label="Search feedback"
           value={query} onChange={event=>{setQuery(event.target.value);setLimit(5);}}/>
         <b role="status">{matches.length} of {rows.length} responses</b>
       </div>
-      {matches.length===0?<p>No matches. Try a shorter search or clear the search field.</p>:
-        <ul>{matches.slice(0,limit).map(r=><Record key={r.number} {...r}/>)}</ul>}
+      {matches.length===0?<p>No matches. Try a different search or filter. <button type="button" className="scope" onClick={resetFilters}>Reset filters</button></p>:
+        <ul>{matches.slice(0,limit).map(r=><Record key={r.entry.id} {...r} busy={busy}
+          expanded={!!scope && r.entry.id===scoped[0].entry.id} onToggle={onToggle}/>)}</ul>}
       {limit<matches.length && <button type="button" className="subtle" onClick={()=>setLimit(n=>n+10)}>Show more feedback</button>}
     </>}
   </section>;

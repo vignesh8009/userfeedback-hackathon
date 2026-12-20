@@ -22,7 +22,7 @@ function createApp({hosted, demo, password, save, connected = ()=>mongoose.conne
     const acceptingFeedback = available();
     // The browser can analyze files even when online submissions are disabled.
     res.set("Cache-Control","no-store").json({
-      success:true,publicFeedback:true,interface:"synthesizer",reportVersion:2,acceptingFeedback,
+      success:true,publicFeedback:true,interface:"synthesizer",reportVersion:3,acceptingFeedback,
       mode:acceptingFeedback ? "live" : "browser",
       database:demo ? "disabled" : acceptingFeedback ? "connected" : "disconnected"
     });

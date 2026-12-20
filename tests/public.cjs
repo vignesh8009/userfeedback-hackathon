@@ -38,6 +38,11 @@ async function checkForm(browser,url,live=false,collect=false) {
     if (run){
       await page.locator("form button").click();
       await page.locator(".result").getByText("Dashboard performance").waitFor();
+      const manual=page.locator(".result .solution");
+      assert.match(await manual.innerText(),/Load summary totals first/);
+      assert.match(await manual.innerText(),/Repeat five loads/);
+      await manual.getByRole("button",{name:"Mark as resolved"}).click();
+      assert.equal(await page.locator(".feedback-memory .status").innerText(),"Resolved");
       assert.equal(await page.locator(".metric strong").first().innerText(),"1");
     }
     const select=csv=>page.setInputFiles("input[type=file]",{name:"feedback.csv",mimeType:"text/csv",buffer:Buffer.from(csv)});
@@ -70,13 +75,20 @@ async function checkForm(browser,url,live=false,collect=false) {
       const [download]=await Promise.all([page.waitForEvent("download"),page.click("#download")]);
       const result=await require("node:fs/promises").readFile(await download.path(),"utf8");
       assert.match(result,/Great, easy to use/);
+      assert.match(result,/"status","solution","check","action","verify"/);
+      assert.match(result,/"Resolved","Speed up dashboard loading"/);
+      assert.match(result,/Repeat five loads/);
+      assert.equal(await page.locator(".feedback-memory .record p b").count(),0);
       assert.doesNotMatch(result,/@example/);
       if(!collect) await page.screenshot({path:`overview-results-${width}.png`,fullPage:true});
       await page.reload();
       await page.locator(".metric strong").first().getByText("3",{exact:true}).waitFor();
       await page.getByText("Clear this tab",{exact:true}).click();
       assert.equal(await page.locator(".metric strong").first().innerText(),"0");
-      if (!collect && [1440,390,320].includes(width)) await checkTwentyFive(page,select,width,live);
+      if (!collect && [1440,390,320].includes(width)) {
+        await checkTwentyFive(page,select,width,live);
+        await checkSolutions(page,select,width,live);
+      }
     }
     assert.equal(writes.length,collect&&!live?2:0);
     assert.doesNotMatch(JSON.stringify(writes),/@example/);
@@ -134,6 +146,58 @@ async function checkTwentyFive(page,select,width,live){
   await page.getByText("Clear this tab",{exact:true}).click();
   assert.equal(await page.locator(".feedback-memory li").count(),0);
   console.log(`Verified ${live?"Render":"local"} 25 undated rows at ${width}px, release evidence, split, search, reload and clear`);
+}
+
+async function checkSolutions(page,select,width,live){
+  const csv=require("node:fs").readFileSync(require.resolve("../examples/feedback_25_release.csv"),"utf8");
+  await select(csv);
+  await page.getByText("CSV Preview",{exact:true}).waitFor();
+  await page.click("#import");
+  await page.getByText(/Imported 25 records/).waitFor();
+  await page.getByRole("button",{name:/View solutions for this CSV/}).click();
+  const panel=page.locator(".feedback-memory");
+  const records=panel.locator(".record");
+  await panel.locator(".plan-body").first().waitFor();
+  assert.match(await records.first().innerText(),/daily to a monthly view/);
+  for(let i=0;i<2;i++)await panel.getByText("Show more feedback").click();
+  assert.equal(await records.count(),25);
+  const plans=await records.evaluateAll(nodes=>nodes.map(node=>({
+    kind:node.querySelector(".solution").dataset.kind,
+    title:node.querySelector(".solution-head strong").textContent,
+    steps:[...node.querySelectorAll("dd")].map(step=>step.textContent)
+  })));
+  assert.ok(plans.every(p=>p.steps.length===3 && p.steps.every(step=>step.length>20)));
+  assert.equal(plans.filter(p=>p.kind==="Keep").length,10);
+  assert.equal(plans.filter(p=>p.kind==="Build").length,2);
+  assert.equal(plans.filter(p=>p.kind==="Fix").length,13);
+  assert.match(plans[3].title,/missing export fields/);
+  assert.match(plans[4].steps[2],/one settled charge/);
+  assert.match(plans[8].title,/dark mode readable/);
+  assert.match(plans[14].title,/export dates/);
+  assert.match(plans[18].title,/recurring exports/);
+  assert.equal(plans[19].kind,"Keep");
+  assert.match(plans[21].steps[0],/locked and unlocked/);
+  await page.locator(".recommendations article").filter({hasText:"Payments and billing"}).getByRole("button").click();
+  await panel.getByText("Investigate a duplicate charge",{exact:true}).waitFor();
+  assert.equal(await records.count(),3);
+  assert.match(await records.first().innerText(),/charged twice/);
+  await records.first().getByRole("button",{name:"Mark as resolved"}).click();
+  await panel.getByRole("button",{name:"Resolved (1)"}).click();
+  assert.equal(await records.count(),1);
+  assert.equal(await records.first().locator(".status").innerText(),"Resolved");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Expanded solution overflow at "+width);
+  if(!live) await panel.screenshot({path:"overview-solutions-"+width+".png"});
+  await page.reload();
+  await panel.getByRole("button",{name:"Resolved (1)"}).click();
+  assert.equal(await records.count(),1);
+  assert.match(await records.first().innerText(),/charged twice/);
+  await records.first().getByRole("button",{name:"How to solve"}).click();
+  await records.first().getByRole("button",{name:"Reopen"}).click();
+  await panel.getByRole("button",{name:"Open (25)"}).click();
+  assert.equal(await records.count(),5);
+  await page.getByText("Clear this tab",{exact:true}).click();
+  assert.equal(await panel.locator(".solution").count(),0);
+  console.log("Verified "+(live?"Render":"local")+" 25 solution plans at "+width+"px, theme, status, reload, reopen and clear");
 }
 
 async function localForm(browser){

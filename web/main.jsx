@@ -3,6 +3,8 @@ import {createRoot} from "react-dom/client";
 import {ResponsiveContainer, PieChart, Pie, Legend, Tooltip, XAxis, YAxis, CartesianGrid, BarChart, Bar} from "recharts";
 import {analyze, summarize, downloadReport, channels, levels, tones} from "./report.js";
 import {TrendPanel, ReleasePanel, FeedbackMemory} from "./Insights.jsx";
+import {Solution} from "./Solution.jsx";
+import {solutionFor} from "./solutions.js";
 import "./dashboard.css";
 
 const title = word=>word.charAt(0).toUpperCase()+word.slice(1);
@@ -12,7 +14,9 @@ const memoryKey = "feedback-synthesizer.session.v1";
 function readSession(){
   try {
     const data = JSON.parse(sessionStorage.getItem(memoryKey) || "[]");
-    return Array.isArray(data) ? data.slice(-1000).map(row=>analyze({...row,dateOrigin:row.dateOrigin || "legacy"})) : [];
+    return Array.isArray(data) ? data.slice(-1000).map((row,i)=>({
+      ...analyze({...row,dateOrigin:row.dateOrigin || "legacy"}), id:i+1, resolved:row.resolved===true
+    })) : [];
   } catch {return [];}
 }
 
@@ -25,7 +29,28 @@ function Dashboard() {
   const [server,setServer]=useState(false);
   const [checking,setChecking]=useState(true);
   const [syncText,setSyncText]=useState("");
-  const [single,setSingle]=useState(null);
+  const [singleId,setSingleId]=useState(null);
+  const single=rows.find(row=>row.id===singleId);
+  const [lastImport,setLastImport]=useState(null);
+  const [view,setView]=useState({key:0});
+  const [storageWarning,setStorageWarning]=useState("");
+  function showSolutions(scope){
+    setView(previous=>({key:previous.key+1,scope}));
+  }
+  function saveRows(next){
+    setRows(next);
+    try {
+      if(next.length) sessionStorage.setItem(memoryKey,JSON.stringify(next));
+      else sessionStorage.removeItem(memoryKey);
+      setStorageWarning("");
+    } catch {
+      setStorageWarning("This tab could not save your changes. Download results before reloading.");
+    }
+  }
+  function toggleResolution(id){
+    if(busy)return;
+    saveRows(rows.map(entry=>entry.id===id?{...entry,resolved:!entry.resolved}:entry));
+  }
   const [draft,setDraft]=useState("");
   const [channel,setChannel]=useState("website");
   const [note,setNote]=useState("");
@@ -57,6 +82,7 @@ function Dashboard() {
   function clearFile(){
     reading.current++;
     if(file.current) file.current.value="";
+    setLastImport(null);
     setFilename("");
     setUpload([]);
     setHint("");
@@ -64,6 +90,7 @@ function Dashboard() {
   async function selectFile(chosen) {
     if(!chosen || busy) return;
     const id=++reading.current;
+    setLastImport(null);
     setFilename(chosen.name);
     setUpload([]);
     setHint("Reading CSV file…");
@@ -91,7 +118,8 @@ function Dashboard() {
     setPending(kind);
     notify("Analyzing feedback…");
     try {
-      const batch=items.map(analyze);
+      const start=(rows.at(-1)?.id || 0)+1;
+      const batch=items.map((item,i)=>({...analyze(item),id:start+i,resolved:false}));
       if(server){
         const response=await fetch("/api/submissions",{
           method:"POST",headers:{"Content-Type":"application/json"},
@@ -104,9 +132,15 @@ function Dashboard() {
         }
       }
       const next=rows.concat(batch).slice(-1000);
-      setRows(next);
-      try {sessionStorage.setItem(memoryKey,JSON.stringify(next));} catch { /* Refresh still works in memory. */ }
-      if(isCsv){clearFile();} else {setSingle(batch[0]);setDraft("");}
+      saveRows(next);
+      setView(previous=>({key:previous.key+1}));
+      if(isCsv){
+        clearFile();
+        setLastImport({start,end:batch.at(-1).id});
+      } else {
+        setSingleId(start);
+        setDraft("");
+      }
       notify((isCsv?"✅ Imported "+batch.length+" records.":"✅ Feedback analyzed.")+
         (server?" Saved online.":" Results are in this tab only."));
     } catch(error) {
@@ -128,7 +162,7 @@ function Dashboard() {
       </div>
       <button className="refresh" onClick={()=>refresh()} disabled={checking || busy}>↻ Refresh Intelligence</button>
     </header>
-    <div className="toast" role="status">{syncText}</div>
+    <div className="toast" role="status">{storageWarning || syncText}</div>
     <section className="paper composer">
       <Heading detail="Submit customer feedback to identify sentiment, theme and severity.">💬 Analyze New Feedback</Heading>
       <form onSubmit={submit}>
@@ -147,7 +181,8 @@ function Dashboard() {
         <h3>🤖 Analysis Result</h3>
         <div className="fields">{["sentiment","theme","category","severity"].map(key=>
           <div key={key}><span>{title(key)}</span><b className={key==="severity" || key==="sentiment"?single[key]:""}>{single[key]}</b></div>)}</div>
-        <p>{single.next}</p>
+        <p>{single.message}</p>
+        <Solution key={single.id} entry={single} expanded onToggle={toggleResolution} busy={busy}/>
       </div>}
     </section>
 
@@ -163,6 +198,8 @@ function Dashboard() {
           {filename && <div className="selected"><strong>📄 {filename}</strong>
             <button className="subtle" disabled={busy} onClick={clearFile}>Clear</button></div>}
           <div className="notice" id="csv-status" role="status">{hint}</div>
+          {lastImport && rows[0]?.id<=lastImport.end && <button type="button" className="see-plans"
+            onClick={()=>showSolutions(lastImport)}>View solutions for this CSV →</button>}
           {upload.length>0 && <button id="import" disabled={checking||busy} onClick={()=>processBatch(upload,"csv")}>
             {pending==="csv"?"Analyzing CSV…":"🚀 Analyze & Import "+upload.length+" Records"}</button>}
         </div>
@@ -175,19 +212,19 @@ function Dashboard() {
         <div className="links"><span>{help}</span><a href="/feedback-template.csv" download>CSV template</a></div>
       </div>
     </section>
-    <Results rows={rows} report={report}/>
+    <Results rows={rows} report={report} onToggle={toggleResolution} busy={busy} view={view} showSolutions={showSolutions}/>
     {rows.length>0 && <div className="tools">
       <button id="download" onClick={()=>downloadReport(rows)}>Download results</button>
       <button className="subtle" disabled={busy} onClick={()=>{
-        try {sessionStorage.removeItem(memoryKey);} catch {}
-        setRows([]);setNote("");setSingle(null);clearFile();
+        saveRows([]);setNote("");setSingleId(null);clearFile();
+        setView(previous=>({key:previous.key+1}));
       }}>Clear this tab</button>
     </div>}
     <footer><strong>User Feedback Synthesizer</strong><span>{server?"MongoDB connected":"Browser analysis"}</span></footer>
   </>;
 }
 
-function Results({rows,report}) {
+function Results({rows,report,onToggle,busy,view,showSolutions}) {
   const {count,heights,themes,trend}=report;
   const sentiment=tones.map((tone,i)=>({name:title(tone),value:count[tone],fill:colors[i]})).filter(t=>t.value);
   const severity=levels.map((level,i)=>({name:title(level),value:heights[i]}));
@@ -237,21 +274,26 @@ function Results({rows,report}) {
     </section>
     <TrendPanel rows={rows} trend={trend}/>
     <section className="paper">
-      <Heading detail="Automatically generated from feedback themes, severity and sentiment">🎯 Recommended Product Actions</Heading>
+      <Heading detail="Suggested next step for each theme, starting with the most urgent open feedback">🎯 Recommended Product Actions</Heading>
       <div className="tiles recommendations">
         {!themes.length && <p className="empty">No recommendations available.</p>}
         {themes.map(t=>{
-          const urgent=["critical","high"].includes(t.severity);
-          const good=!urgent && t.sentiment==="positive";
+          const solution=solutionFor(t.lead);
+          const urgent=t.openCount>0 && ["critical","high"].includes(t.lead.severity);
+          const good=!t.openCount || solution.kind==="Keep";
           return <article key={t.name} className={urgent?"urgent":good?"good":"review"}>
-            <b>{urgent?"HIGH PRIORITY":good?"POSITIVE SIGNAL":"MEDIUM PRIORITY"}</b><h3>{t.name}</h3>
-            <p>{good?"Keep what customers value and check for regressions after the next release.":t.next}</p>
+            <b>{!t.openCount?"RESOLVED":urgent?"HIGH PRIORITY":good?"POSITIVE SIGNAL":solution.kind==="Build"?"FEATURE REQUEST":"FOR REVIEW"}</b>
+            <h3>{t.name}</h3>
+            <p>{t.openCount?solution.action:"All feedback in this theme is marked as resolved."}</p>
+            <button type="button" className="see-plans" onClick={()=>showSolutions({theme:t.name,lead:t.lead.id})}>
+              View solutions · {t.openCount} open
+            </button>
           </article>;
         })}
       </div>
     </section>
-    <ReleasePanel key={rows.length} rows={rows} trend={trend}/>
-    <FeedbackMemory rows={rows}/>
+    <ReleasePanel key={rows.length} rows={rows} trend={trend} onToggle={onToggle} busy={busy}/>
+    <FeedbackMemory key={view.key} rows={rows} view={view} onToggle={onToggle} busy={busy}/>
   </>;
 }
 

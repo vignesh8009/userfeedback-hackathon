@@ -12,6 +12,12 @@ Visitors can import a CSV with one message, feedback or text column and an optio
 
 With a reachable database, the public form sends messages and allowed source labels to POST /api/submissions. Personal metadata such as extra email columns stays in the browser. With storage unavailable the site operates entirely in the browser. /api/health reports interface, database status and acceptingFeedback. Owner records, release history and AI memory are never requested by the public frontend.
 
+## How to solve feedback
+
+After a single submission, the analysis result shows what to check, a suggested action and a way to verify it. For a CSV, choose **View solutions for this CSV**. Each theme also links to its own responses, starting with the most urgent open one. In **Feedback Memory**, open **How to solve** on any row, then use **Mark as resolved** or **Reopen**. Filter by status or search for a message.
+
+Rules in web/solutions.js run in the browser. They offer suggestions for issues, implementation steps for feature requests, and checks to preserve positive experiences. Unclear reports ask for more context. The app does not apply fixes automatically. Status stays in this tab through reloads. **Download results** includes each status, suggested solution, initial check, action and verification step. Keep the CSV for reference before closing the tab. Imports start as open.
+
 ## Feedback analysis
 
 Emerging Trends compares the negative share for the latest two known dates. With fewer dates it shows a theme snapshot. Rows retained from earlier versions may contain the import date, so they stay searchable and contribute to totals but are excluded from date comparisons.
